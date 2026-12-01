@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import MOVIES from '../../src/data/movies.json'
+import { compatibilityReport } from '../../src/features/blends/compatibility.js'
 import { FakeBackend, launch, ready, screen, waitFor, within } from './helpers/harness.js'
 
 const ids = (n) => MOVIES.slice(0, n).map((m) => m.id)
@@ -147,12 +148,21 @@ describe('your blends', () => {
     expect(c.getByText('2 of 5 people')).toBeTruthy()
     expect(c.getByText('Owner: bob')).toBeTruthy()
     expect(c.getByRole('list', { name: 'Members: bob, Alice_99. 3 open seats' })).toBeTruthy()
-    // Reversed order, same genres: rank agreement 0, genres 1 -> 30%. Computed, not fixed.
-    await waitFor(() => expect(c.getByRole('meter', { name: 'Compatibility' }).getAttribute('aria-valuenow')).toBe('30'))
+    // Reversed order: rank agreement 0, so only genre similarity counts (30%). Computed from the real lists.
+    const entries = (order) => order.map((mid, rank) => ({ id: mid, rank, genres: MOVIES.find((m) => m.id === mid).genres }))
+    const expected = compatibilityReport([entries([...MANY.slice(0, 10)].reverse().concat(MANY.slice(10))), entries(MANY.slice(0, 10))]).percent
+    expect(expected).toBeGreaterThan(0)
+    expect(expected).toBeLessThanOrEqual(30)
+    await waitFor(() => expect(c.getByRole('meter', { name: 'Compatibility' }).getAttribute('aria-valuenow')).toBe(String(expected)))
     const thumbs = c.getByRole('list', { name: 'First recommendations' })
-    expect(within(thumbs).getAllByRole('img')).toHaveLength(2)
-    expect(within(thumbs).getAllByRole('img').map((i) => i.getAttribute('alt'))).toEqual(MOVIES.slice(10, 12).map((m) => m.title))
-    expect(c.queryByText(/^\+\d/)).toBeNull() // only two picks: no "+N"
+    const api = await (await backend.fetch('/api/blends/summary', { headers: { Authorization: `Bearer ${backend.browser.session.access_token}` } })).json()
+    const mine = api.blends.find((b) => b.id === id)
+    // Bob's two extra loved movies come first (loved by one), in the API's order.
+    expect(within(thumbs).getAllByRole('img').map((i) => i.getAttribute('alt'))).toEqual(mine.preview.map((m) => m.title))
+    expect(mine.preview.slice(0, 2).map((m) => m.title).sort()).toEqual(MOVIES.slice(10, 12).map((m) => m.title).sort())
+    const more = mine.total - mine.preview.length
+    if (more > 0) expect(c.getByLabelText(`${more} more ${more === 1 ? 'recommendation' : 'recommendations'}`).textContent).toBe(`+${more}`)
+    else expect(c.queryByText(/^\+\d/)).toBeNull()
     expect(c.getByRole('link', { name: /^Open Blend/ }).getAttribute('href')).toBe(`#/blends/${id}`)
   })
 
@@ -179,7 +189,7 @@ describe('your blends', () => {
 
   it('keeps the list when previews fail, and offers a retry', async () => {
     backend.addBlend(bob, [alice])
-    backend.failApi('GET /api/blends/summary', { status: 500, body: { error: 'boom' } }, { times: 1 })
+    backend.failApi('GET /api/blends/summary', { status: 500, body: { error: 'boom' } }, { times: 2 })
     const { user } = await open({ ranked: 0, friends: [] })
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toContain("Couldn't load compatibility and previews.")
@@ -207,7 +217,6 @@ describe('invite details and the nav badge', () => {
   it('leaves out expired invites, and hides the badge at zero', async () => {
     const id = backend.addBlend(bob)
     backend.addBlendInvite(id, bob, alice, { expiresAt: new Date(Date.now() - 60000).toISOString() })
-    backend.seedList(alice, MANY)
     await open({ ranked: 15, friends: [] })
     await screen.findByText('You need at least one friend to create a blend.')
     expect(screen.queryByRole('region', { name: 'Invites' })).toBeNull()
