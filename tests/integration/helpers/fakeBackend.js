@@ -110,7 +110,7 @@ export class FakeBackend {
     this.reports = [] // { id, reporter_id, target_type, target_id, reason, created_at, target_user_id, review_id, target_body, status, resolved_by, resolved_at }
     this.review_likes = [] // { review_id, user_id, created_at } (20261201000000_community_likes_search)
     this.comment_likes = [] // { comment_id, user_id, created_at }
-    this.blends = [] // { id, owner_id, created_at }
+    this.blends = [] // { id, owner_id, name, created_at }
     this.blend_members = [] // { blend_id, user_id, joined_at }
     this.blend_invites = [] // { id, blend_id, inviter_id, invitee_id, status, created_at, expires_at }
     this.rate_limit_events = [] // { user_id, kind, created_at }: only the rate limit trigger touches it
@@ -280,7 +280,7 @@ export class FakeBackend {
   // Seeding skips create_blend's checks (15 rankings, friends only, 5 members).
   addBlend(owner, members = []) {
     const id = this.id()
-    this.blends.push({ id, owner_id: owner.id, created_at: this.now() })
+    this.blends.push({ id, owner_id: owner.id, name: null, created_at: this.now() })
     for (const user of [owner, ...members]) this.blend_members.push({ blend_id: id, user_id: user.id, joined_at: this.now() })
     return id
   }
@@ -931,8 +931,10 @@ export class FakeBackend {
         const members = this.blend_members.filter((m) => m.blend_id === blend.id)
         return {
           blend_id: blend.id,
+          name: blend.name ?? null,
           owner_id: blend.owner_id,
           owner_username: username(blend.owner_id),
+          member_ids: members.map((m) => m.user_id),
           member_usernames: members.map((m) => username(m.user_id)),
           member_count: members.length,
           joined_at: members.find((m) => m.user_id === uid).joined_at,
@@ -954,17 +956,61 @@ export class FakeBackend {
       }))
   }
 
-  // get_blend_sent_invites: the owner's invites for one blend (any status).
+  // get_blend_sent_invites: the owner's invites for one blend (any status but
+  // accepted; a pending one past its date reads 'expired'; current members left out).
   getBlendSentInvites(uid, blendId) {
     if (this.blends.find((b) => b.id === blendId)?.owner_id !== uid) return []
+    const now = new Date() // same clock as getMyBlendInvites and the invites' expires_at
     return this.blend_invites
-      .filter((i) => i.blend_id === blendId)
+      .filter((i) => i.blend_id === blendId && i.status !== 'accepted')
+      .filter((i) => !this.blend_members.some((m) => m.blend_id === blendId && m.user_id === i.invitee_id))
       .map((i) => ({
         invite_id: i.id,
         invitee_id: i.invitee_id,
         invitee_username: this.profiles.find((p) => p.id === i.invitee_id)?.username ?? null,
-        status: i.status,
+        status: i.status === 'pending' && new Date(i.expires_at) <= now ? 'expired' : i.status,
+        created_at: i.created_at,
+        expires_at: i.expires_at,
       }))
+  }
+
+  // Ports of 20261202010000_blend_management.sql: owner-only management.
+  lockOwnedBlend(uid, blendId) {
+    if (!uid) throw pgError('Not signed in', '28000')
+    const blend = this.blends.find((b) => b.id === blendId)
+    if (!blend || !this.isBlendMember(uid, blendId)) throw pgError('blend_not_found', 'P0002')
+    if (blend.owner_id !== uid) throw pgError('not_blend_owner', '42501')
+    return blend
+  }
+
+  renameBlend(uid, blendId, name) {
+    const blend = this.lockOwnedBlend(uid, blendId)
+    const clean = String(name ?? '').replace(/\s+/g, ' ').trim() || null
+    if (clean && clean.length > 40) throw pgError('name_invalid', '22023')
+    blend.name = clean
+    return clean
+  }
+
+  removeBlendMember(uid, blendId, userId) {
+    this.lockOwnedBlend(uid, blendId)
+    if (!userId || userId === uid) throw pgError('cannot_remove_owner', '22023')
+    const before = this.blend_members.length
+    this.blend_members = this.blend_members.filter((m) => !(m.blend_id === blendId && m.user_id === userId))
+    if (this.blend_members.length === before) throw pgError('not_member', 'P0002')
+    for (const i of this.blend_invites) {
+      if (i.blend_id === blendId && i.inviter_id === userId && i.status === 'pending') this.setBlendInviteStatus(i, 'cancelled')
+    }
+    return null
+  }
+
+  cancelBlendInvite(uid, inviteId) {
+    if (!uid) throw pgError('Not signed in', '28000')
+    const invite = this.blend_invites.find((i) => i.id === inviteId)
+    if (!invite) throw pgError('invite_invalid', 'P0001')
+    this.lockOwnedBlend(uid, invite.blend_id)
+    if (invite.status !== 'pending') throw pgError('invite_invalid', 'P0001')
+    this.setBlendInviteStatus(invite, 'cancelled')
+    return null
   }
 
   // invite_to_blend: owner invites a friend to a blend with room.
@@ -973,6 +1019,10 @@ export class FakeBackend {
     if (!blend) throw pgError('blend_not_found', 'P0001')
     if (blend.owner_id !== uid) throw pgError('not_blend_owner', 'P0001')
     if (this.blend_members.filter((m) => m.blend_id === blendId).length >= 5) throw pgError('blend_full', 'P0001')
+    // An old invite past its date no longer counts as open (same as the SQL).
+    for (const i of this.blend_invites) {
+      if (i.blend_id === blendId && i.invitee_id === inviteeId && i.status === 'pending' && new Date(i.expires_at) <= new Date()) i.status = 'expired'
+    }
     if (this.blend_invites.some((i) => i.blend_id === blendId && i.invitee_id === inviteeId && i.status === 'pending')) {
       throw pgError('already_invited', 'P0001')
     }
@@ -1430,6 +1480,12 @@ class FakeClient {
           return { data: b.createBlend(uid, args.p_friend_ids), error: null }
         case 'respond_to_blend_invite':
           return { data: b.respondToBlendInvite(uid, args.p_invite_id, args.p_accept), error: null }
+        case 'rename_blend':
+          return { data: b.renameBlend(uid, args.p_blend_id, args.p_name), error: null }
+        case 'remove_blend_member':
+          return { data: b.removeBlendMember(uid, args.p_blend_id, args.p_user_id), error: null }
+        case 'cancel_blend_invite':
+          return { data: b.cancelBlendInvite(uid, args.p_invite_id), error: null }
         case 'get_notifications':
           return { data: b.getNotifications(uid, args.p_limit ?? 30), error: null }
         case 'open_notification':
