@@ -14,14 +14,19 @@
 //
 // Each entry is { id, type, createdAt, seenAt, readAt, actorUsername,
 // reviewId, commentId, reviewAuthorUsername, movieTitle, preview, available }.
-// `type` is 'comment', 'reply', 'friend_request', 'blend_invite' or
+// `type` is 'comment', 'reply', 'friend_request', 'blend_invite',
 // 'content_hidden' (a moderator hid your review or comment; actorUsername is
-// null because we don't say which moderator). `preview` is read live from the
-// comment (for content_hidden: the moderator's reason), and is null once it
-// isn't available.
+// null because we don't say which moderator), 'mention' (someone @mentioned
+// you in a review, or in a comment when commentId is set) or 'watched_with'
+// (someone tagged you as having watched movieTitle with them; reviewId is
+// their review of it when there is one, and reviewAuthorUsername is them).
+// `preview` is read live from the comment (for content_hidden: the
+// moderator's reason; for a mention: the comment, or the review unless it's a
+// spoiler), and is null once it isn't available. The database leaves out
+// mentions and watched-with tags that were removed or whose post is gone.
 
 import { supabase } from './supabase.js'
-import { reviewCommentHref, reviewHref } from './route.js'
+import { reviewCommentHref, reviewHref, userHref } from './route.js'
 import { getState as getAccount, subscribe as subscribeAccount } from './supabaseStore.js'
 
 export const LOAD_ERROR = "Couldn't load your notifications. Check your connection and try again."
@@ -93,6 +98,19 @@ export function notificationHref(type, row) {
     return row.commentId
       ? reviewCommentHref(row.reviewAuthorUsername, row.reviewId, row.commentId)
       : reviewHref(row.reviewAuthorUsername, row.reviewId)
+  }
+  // A mention: the comment it's in, or the review.
+  if (type === 'mention') {
+    if (!row?.reviewAuthorUsername || !row.reviewId) return null
+    return row.commentId
+      ? reviewCommentHref(row.reviewAuthorUsername, row.reviewId, row.commentId)
+      : reviewHref(row.reviewAuthorUsername, row.reviewId)
+  }
+  // Watched with: their review of the movie, or their profile when they
+  // didn't write one.
+  if (type === 'watched_with') {
+    if (!row?.reviewAuthorUsername) return null
+    return row.reviewId ? reviewHref(row.reviewAuthorUsername, row.reviewId) : userHref(row.reviewAuthorUsername)
   }
   if (row?.reviewAuthorUsername && row.reviewId && row.commentId) {
     return reviewCommentHref(row.reviewAuthorUsername, row.reviewId, row.commentId)

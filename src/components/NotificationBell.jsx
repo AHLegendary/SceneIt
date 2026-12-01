@@ -16,11 +16,13 @@ import useFocusTrap from '../lib/useFocusTrap.js'
 const GONE_COMMENT = 'This comment is no longer available.'
 const GONE_REVIEW = 'This review is no longer available.'
 const GONE_REQUEST = 'This request is no longer pending.'
+const GONE_TAG = 'This tag is no longer available.'
 
 // The popup text for a notification whose target is gone.
 function goneMessage(n) {
   if (n.type === 'comment' || n.type === 'reply') return GONE_COMMENT
-  if (n.type === 'content_hidden') return n.commentId ? GONE_COMMENT : GONE_REVIEW
+  if (n.type === 'content_hidden' || n.type === 'mention') return n.commentId ? GONE_COMMENT : GONE_REVIEW
+  if (n.type === 'watched_with') return GONE_TAG
   return GONE_REQUEST
 }
 
@@ -198,6 +200,12 @@ function Sentence({ n }) {
       return <>{who} sent you a friend request</>
     case 'blend_invite':
       return <>{who} invited you to a Movie Blend</>
+    case 'mention':
+      return n.commentId
+        ? <>{who} mentioned you in a comment{movie && <> on {movie}</>}</>
+        : <>{who} mentioned you in a review{movie && <> of {movie}</>}</>
+    case 'watched_with':
+      return <>{who} tagged you as watching {movie ?? 'a movie'} with them</>
     // No actor: we don't say which moderator did it.
     case 'content_hidden':
       return n.commentId
