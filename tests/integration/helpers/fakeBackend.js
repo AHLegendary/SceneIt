@@ -1160,9 +1160,12 @@ export class FakeBackend {
   // Port of get_leaderboard (latest version, in the ranking_categories migration).
   // 20261201000000: period 'all' (no window), an optional genre (ranked within
   // it) and each movie's genres.
+  // 20261202030000: unknown periods and categories are an error (22023), not
+  // an empty board; All Time has no lower bound.
   getLeaderboard(period = 'weekly', category = 'highest', limit = 10, genre = null) {
     const days = { weekly: 7, monthly: 30, all: Infinity }[period]
-    if (!days) return []
+    if (!days) throw pgError(`get_leaderboard: unknown period ${period === null ? 'NULL' : `'${period}'`}`, '22023')
+    if (!['highest', 'watched'].includes(category)) throw pgError(`get_leaderboard: unknown category ${category === null ? 'NULL' : `'${category}'`}`, '22023')
     const cutoff = days === Infinity ? -Infinity : Date.now() - days * 86400000
 
     const scored = this.userMovieScores()
@@ -1448,7 +1451,7 @@ class FakeClient {
         case 'get_review_comments':
           return { data: b.getReviewComments(uid, args.p_review_id), error: null }
         case 'get_leaderboard':
-          return { data: b.getLeaderboard(args.p_period, args.p_category, args.p_limit, args.p_genre ?? null), error: null }
+          return { data: b.getLeaderboard(args.p_period ?? 'weekly', args.p_category ?? 'highest', args.p_limit, args.p_genre ?? null), error: null }
         case 'claim_omdb_call':
           // Revoked from the browser's roles; only the service role may call it.
           if (!ctx.service) return { data: null, error: pgError('permission denied for function claim_omdb_call', '42501') }
