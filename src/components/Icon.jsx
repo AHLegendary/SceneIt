@@ -28,7 +28,21 @@ const PATHS = {
   equal: 'M5 9h14M5 15h14',
   bell: 'M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 0 0 4 0',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  // Community pages (from the approved reference kit's icon set).
+  heart: 'M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z',
+  comment: 'M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z',
+  community: 'M7 3h10a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H7l-3 4v-5a4 4 0 0 1-1-3V7a4 4 0 0 1 4-4zM8 10h.1M12 10h.1M16 10h.1',
+  eyeOff: 'm3 3 18 18M10.6 10.7a2 2 0 0 0 2.7 2.7M6.4 6.4C3.8 8 2 12 2 12s3.6 6 10 6c1.8 0 3.4-.5 4.8-1.3M10 6c.7-.1 1.3-.2 2-.2 6.4 0 10 6.2 10 6.2s-.8 1.5-2 2.8',
+  users: 'M9 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM2 20v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M17 4a3 3 0 0 1 0 6M22 20v-2a5 5 0 0 0-4-5',
+  crown: 'm3 7 4 4 5-7 5 7 4-4-2 12H5L3 7ZM6 16h12',
+  bars: 'M4 20v-6M9 20V9M14 20V5M19 20V2',
+  cup: 'M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4',
+  find: 'M11 3.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16.5 16.5l5 5',
 }
+
+// Drawn filled instead of outlined.
+const FILLED = new Set(['play', 'heartFill'])
+PATHS.heartFill = PATHS.heart
 
 export default function Icon({ name, size = 18, strokeWidth = 2, className = '', label }) {
   const d = PATHS[name]
@@ -39,8 +53,8 @@ export default function Icon({ name, size = 18, strokeWidth = 2, className = '',
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={name === 'play' ? 'currentColor' : 'none'}
-      stroke="currentColor"
+      fill={FILLED.has(name) ? 'currentColor' : 'none'}
+      stroke={name === 'heartFill' ? 'none' : 'currentColor'}
       strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"

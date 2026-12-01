@@ -32,9 +32,9 @@ function review(user, id, body, options) {
   if (!backend.rankingOf(user, movie(id).tmdb_id)) backend.seedList(user, [id])
   return backend.addReview(user, id, { body, ...options })
 }
-const cards = () => [...document.querySelectorAll('.rcard')]
-const bodies = () => cards().map((card) => card.querySelector('.rcard__text')?.textContent)
-const authors = () => cards().map((card) => card.querySelector('.rcard__author')?.textContent)
+const cards = () => [...document.querySelectorAll('.cm-card')]
+const bodies = () => cards().map((card) => card.querySelector('.cm-card__text')?.textContent)
+const authors = () => cards().map((card) => card.querySelector('.cm-card__author')?.textContent)
 const feedCalls = () => backend.callsTo('rpc:get_review_feed').map((call) => call.args)
 const tabs = () => within(screen.getByRole('radiogroup', { name: 'Community sections' }))
 
@@ -60,8 +60,8 @@ describe('the Community tabs', () => {
     await user.click(tabs().getByRole('radio', { name: 'Leaderboard' }))
 
     expect(window.location.hash).toBe('#/community/leaderboard')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Leaderboard' })).toBeTruthy()
-    // The leaderboard page is the original one, with its own filters.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Movie Leaderboard' })).toBeTruthy()
+    // The leaderboard keeps its own filters.
     expect(screen.getByRole('radiogroup', { name: 'Time period' })).toBeTruthy()
     expect(screen.getByRole('radiogroup', { name: 'Sort by' })).toBeTruthy()
     expect(tabs().getByRole('radio', { name: 'Leaderboard' }).getAttribute('aria-checked')).toBe('true')
@@ -73,7 +73,7 @@ describe('the Community tabs', () => {
 
   it.each(['#/community/leaderboard', '#/leaderboard'])('opens the Leaderboard tab at %s', async (hash) => {
     await open(hash)
-    expect(await screen.findByRole('heading', { level: 1, name: 'Leaderboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Movie Leaderboard' })).toBeTruthy()
     expect(tabs().getByRole('radio', { name: 'Leaderboard' }).getAttribute('aria-checked')).toBe('true')
   })
 
@@ -92,8 +92,8 @@ describe('the reviews feed', () => {
     await waitFor(() => expect(cards()).toHaveLength(1))
     const card = within(cards()[0])
     expect(card.getByRole('link', { name: 'bob' }).getAttribute('href')).toBe('#/u/bob')
-    expect(card.getByRole('button', { name: new RegExp(`^${movie(A).title}`) })).toBeTruthy()
-    expect(card.getByText(movie(A).genres.join(' · '))).toBeTruthy()
+    expect(card.getByRole('button', { name: movie(A).title })).toBeTruthy()
+    expect(card.getByText(`(${movie(A).year})`)).toBeTruthy()
     expect(card.getByText('A masterpiece.')).toBeTruthy()
   })
 
@@ -106,9 +106,10 @@ describe('the reviews feed', () => {
     const [mine, theirs] = cards() // newest first
     expect(within(mine).getByRole('link', { name: 'Alice_99' }).getAttribute('href')).toBe('#/profile')
     expect(within(theirs).getByRole('link', { name: 'bob' }).getAttribute('href')).toBe('#/u/bob')
-    // It is the first thing in the card, ahead of the poster.
-    expect(theirs.firstElementChild.classList.contains('rcard__author')).toBe(true)
-    expect(theirs.querySelector('.rcard__author .avatar')).toBeTruthy()
+    // Avatar and name lead the text column, with when it was written.
+    expect(theirs.querySelector('.cm-card__meta').firstElementChild.classList.contains('cm-card__author')).toBe(true)
+    expect(theirs.querySelector('.cm-card__author .avatar')).toBeTruthy()
+    expect(theirs.querySelector('.cm-card__meta time')).toBeTruthy()
   })
 
   it('opens that profile when you click the name', async () => {
@@ -128,7 +129,7 @@ describe('the reviews feed', () => {
     expect(bodies()).toEqual(['Only this one.'])
   })
 
-  it('has a Comment / See X comments link on every card, to the discussion page', async () => {
+  it('has a comment icon with the real count on every card, linking to the discussion page', async () => {
     const quiet = review(bob, A, 'Quiet', { createdAt: '2026-01-01T00:00:00.000Z' })
     const busy = review(cara, B, 'Busy', { createdAt: '2026-02-01T00:00:00.000Z' })
     const mine = review(alice, C, 'Mine', { createdAt: '2026-03-01T00:00:00.000Z' })
@@ -138,28 +139,30 @@ describe('the reviews feed', () => {
 
     await waitFor(() => expect(cards()).toHaveLength(3))
     const [mineCard, busyCard, quietCard] = cards().map((c) => within(c))
-    expect(quietCard.getByRole('link', { name: 'Comment' }).getAttribute('href')).toBe(`#/u/bob/review/${quiet.id}`)
-    expect(busyCard.getByRole('link', { name: 'See 2 comments' }).getAttribute('href')).toBe(`#/u/cara/review/${busy.id}`)
+    expect(quietCard.getByRole('link', { name: '0 comments. Open the discussion' }).getAttribute('href')).toBe(`#/u/bob/review/${quiet.id}`)
+    expect(busyCard.getByRole('link', { name: '2 comments. Open the discussion' }).getAttribute('href')).toBe(`#/u/cara/review/${busy.id}`)
     // Your own review too, even with no comments yet (the feed has no edit menu).
-    expect(mineCard.getByRole('link', { name: 'Comment' }).getAttribute('href')).toBe(`#/u/Alice_99/review/${mine.id}`)
+    expect(mineCard.getByRole('link', { name: '0 comments. Open the discussion' }).getAttribute('href')).toBe(`#/u/Alice_99/review/${mine.id}`)
     expect(mineCard.queryByRole('button', { name: 'Review options' })).toBeNull()
   })
 
   it('opens the discussion from the link', async () => {
     const r = review(bob, A, 'Talk about it')
     const { user } = await open()
-    await user.click(await screen.findByRole('link', { name: 'Comment' }))
+    await user.click(await screen.findByRole('link', { name: '0 comments. Open the discussion' }))
     expect(window.location.hash).toBe(`#/u/bob/review/${r.id}`)
     expect(await screen.findByRole('heading', { level: 1, name: `Review of ${movie(A).title}` })).toBeTruthy()
   })
 
-  it('blurs spoiler reviews until clicked', async () => {
+  it('hides spoiler reviews until clicked, without putting the text in the page', async () => {
     review(bob, A, 'The twist is…', { isSpoiler: true })
     const { user } = await open()
-    const text = await screen.findByText('The twist is…')
-    expect(text.classList.contains('is-blurred')).toBe(true)
-    await user.click(screen.getByRole('button', { name: 'Spoiler: click to show' }))
-    expect(text.classList.contains('is-blurred')).toBe(false)
+    const reveal = await screen.findByRole('button', { name: 'Spoiler: click to show' })
+    // Not blurred-but-present: the real text isn't anywhere in the page yet.
+    expect(document.body.textContent).not.toContain('The twist is')
+    await user.click(reveal)
+    expect(await screen.findByText('The twist is…')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Spoiler: click to show' })).toBeNull()
   })
 
   it('opens the movie from a card', async () => {
@@ -173,14 +176,14 @@ describe('the reviews feed', () => {
     backend.seedList(bob, ids(12))
     backend.addReview(bob, ids(12)[0], { body: 'Top of the list.' })
     await open()
-    await waitFor(() => expect(document.querySelector('.rcard__score')?.textContent).toBe('10.0'))
+    await waitFor(() => expect(document.querySelector('.cm-card__score')?.textContent).toBe('10.0'))
   })
 
   it('has no score for an author below that line', async () => {
     review(bob, A, 'Few movies ranked.')
     await open()
     await waitFor(() => expect(cards()).toHaveLength(1))
-    expect(document.querySelector('.rcard__score')).toBeNull()
+    expect(document.querySelector('.cm-card__score')).toBeNull()
   })
 
   it('says so when nobody has written a review', async () => {
@@ -208,21 +211,21 @@ describe('who appears in the feed', () => {
     await open('#/community', { as: null })
 
     await waitFor(() => expect(bodies()).toEqual(['Public']))
-    expect(screen.queryByRole('radiogroup', { name: 'Show reviews from' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Show reviews from' })).toBeNull()
     expect(screen.getByRole('radiogroup', { name: 'Sort reviews by' })).toBeTruthy()
     expect(feedCalls()[0]).toMatchObject({ p_scope: 'everyone' })
   })
 })
 
 describe('the filters', () => {
-  const scope = () => screen.getByRole('radiogroup', { name: 'Show reviews from' })
+  const scope = () => screen.getByRole('combobox', { name: 'Show reviews from' })
   const sort = () => screen.getByRole('radiogroup', { name: 'Sort reviews by' })
 
   it('starts on Everyone and Recent', async () => {
     await open()
     await screen.findByRole('heading', { level: 1, name: 'Reviews' })
-    expect(within(scope()).getByRole('radio', { name: 'Everyone' }).getAttribute('aria-checked')).toBe('true')
-    expect(within(scope()).getByRole('radio', { name: 'Friends' }).getAttribute('aria-checked')).toBe('false')
+    expect(scope().value).toBe('everyone')
+    expect(within(scope()).getAllByRole('option').map((o) => o.textContent)).toEqual(['Everyone', 'Friends'])
     expect(within(sort()).getByRole('radio', { name: 'Recent' }).getAttribute('aria-checked')).toBe('true')
     await waitFor(() => expect(feedCalls()[0]).toMatchObject({ p_scope: 'everyone', p_sort: 'recent', p_limit: 20, p_offset: 0 }))
   })
@@ -235,7 +238,7 @@ describe('the filters', () => {
     const { user } = await open()
     await waitFor(() => expect(cards()).toHaveLength(3))
 
-    await user.click(within(scope()).getByRole('radio', { name: 'Friends' }))
+    await user.selectOptions(scope(), 'friends')
 
     await waitFor(() => expect(bodies()).toEqual(['From a friend']))
     expect(authors()).toEqual(['bob'])
@@ -246,11 +249,11 @@ describe('the filters', () => {
     review(cara, A, 'Stranger')
     const { user } = await open()
     await waitFor(() => expect(cards()).toHaveLength(1))
-    await user.click(within(scope()).getByRole('radio', { name: 'Friends' }))
+    await user.selectOptions(scope(), 'friends')
     expect(await screen.findByText('No reviews from your friends yet. Switch to Everyone, or add some friends.')).toBeTruthy()
   })
 
-  it('sorts by Most discussed, newest breaking ties, and back to Recent', async () => {
+  it('sorts by Most Discussed, newest breaking ties, and back to Recent', async () => {
     const oldBusy = review(bob, A, 'old, busy', { createdAt: '2026-01-01T00:00:00.000Z' })
     review(bob, B, 'middle, quiet', { createdAt: '2026-02-01T00:00:00.000Z' })
     review(cara, C, 'new, quiet', { createdAt: '2026-03-01T00:00:00.000Z' })
@@ -259,7 +262,7 @@ describe('the filters', () => {
     const { user } = await open()
     await waitFor(() => expect(bodies()).toEqual(['new, quiet', 'middle, quiet', 'old, busy']))
 
-    await user.click(within(sort()).getByRole('radio', { name: 'Most discussed' }))
+    await user.click(within(sort()).getByRole('radio', { name: 'Most Discussed' }))
     await waitFor(() => expect(bodies()).toEqual(['old, busy', 'new, quiet', 'middle, quiet']))
     expect(feedCalls().at(-1)).toMatchObject({ p_sort: 'discussed' })
 
@@ -273,7 +276,7 @@ describe('the filters', () => {
     await waitFor(() => expect(cards()).toHaveLength(1))
     const gate = backend.hold('rpc:get_review_feed')
 
-    await user.click(within(sort()).getByRole('radio', { name: 'Most discussed' }))
+    await user.click(within(sort()).getByRole('radio', { name: 'Most Discussed' }))
 
     expect(await screen.findByText('Loading reviews…')).toBeTruthy()
     expect(cards()).toHaveLength(0)
@@ -368,12 +371,12 @@ describe('going back to the feed', () => {
 
   it('restores the filters, the loaded cards and the scroll position', async () => {
     const { user } = await open()
-    await user.click(await screen.findByRole('radio', { name: 'Most discussed' }))
+    await user.click(await screen.findByRole('radio', { name: 'Most Discussed' }))
     await waitFor(() => expect(cards()).toHaveLength(20))
     await scrollUntil(40)
     scrollY = 1500
     window.dispatchEvent(new Event('scroll'))
-    await user.click(within(cards()[2]).getByRole('link', { name: 'Comment' }))
+    await user.click(within(cards()[2]).getByRole('link', { name: '0 comments. Open the discussion' }))
     await screen.findByRole('heading', { level: 1, name: /^Review of / })
     expect(scrollY).toBe(0)
 
@@ -381,28 +384,28 @@ describe('going back to the feed', () => {
 
     await waitFor(() => expect(scrollY).toBe(1500))
     await waitFor(() => expect(cards()).toHaveLength(40))
-    expect(screen.getByRole('radio', { name: 'Most discussed' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('radio', { name: 'Most Discussed' }).getAttribute('aria-checked')).toBe('true')
   })
 
   it('shows fresh comment counts when you come back', async () => {
     const { user } = await open()
     await waitFor(() => expect(cards()).toHaveLength(20))
-    await user.click(within(cards()[0]).getByRole('link', { name: 'Comment' }))
+    await user.click(within(cards()[0]).getByRole('link', { name: '0 comments. Open the discussion' }))
     await user.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'First!')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
     await screen.findByText('First!', { selector: '.comment__body' })
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(await within(await waitFor(() => cards()[0] ?? Promise.reject(new Error('no card')))).findByRole('link', { name: 'See 1 comment' })).toBeTruthy()
+    expect(await within(await waitFor(() => cards()[0] ?? Promise.reject(new Error('no card')))).findByRole('link', { name: '1 comment. Open the discussion' })).toBeTruthy()
   })
 
   it('starts fresh when you open the page by a link', async () => {
     const { user } = await open()
-    await user.click(await screen.findByRole('radio', { name: 'Most discussed' }))
+    await user.click(await screen.findByRole('radio', { name: 'Most Discussed' }))
     await waitFor(() => expect(cards()).toHaveLength(20))
     await scrollUntil(40)
-    await user.click(within(cards()[0]).getByRole('link', { name: 'Comment' }))
+    await user.click(within(cards()[0]).getByRole('link', { name: '0 comments. Open the discussion' }))
     await screen.findByRole('heading', { level: 1, name: /^Review of / })
 
     await goTo('#/community') // a new visit, not Back
@@ -410,5 +413,130 @@ describe('going back to the feed', () => {
     await waitFor(() => expect(cards()).toHaveLength(20))
     expect(screen.getByRole('radio', { name: 'Recent' }).getAttribute('aria-checked')).toBe('true')
     expect(scrollY).toBe(0)
+  })
+})
+
+describe('searching reviews', () => {
+  const box = () => screen.getByRole('searchbox', { name: 'Search reviews by movie title or username' })
+
+  beforeEach(() => {
+    review(bob, A, 'About the first', { createdAt: '2026-01-01T00:00:00.000Z' })
+    review(cara, B, 'About the second', { createdAt: '2026-02-01T00:00:00.000Z' })
+  })
+
+  it('searches the database by movie title, any case, and keeps the sort', async () => {
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    await user.click(screen.getByRole('radio', { name: 'Most Discussed' }))
+
+    await user.type(box(), movie(A).title.toUpperCase())
+
+    await waitFor(() => expect(bodies()).toEqual(['About the first']))
+    expect(feedCalls().at(-1)).toMatchObject({ p_query: movie(A).title.toUpperCase(), p_sort: 'discussed', p_offset: 0 })
+  })
+
+  it('searches by username too', async () => {
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    await user.type(box(), 'CAR')
+    await waitFor(() => expect(authors()).toEqual(['cara']))
+  })
+
+  it('never searches the review text (so spoilers can\'t surface)', async () => {
+    review(dave, C, 'The butler did it', { isSpoiler: true })
+    backend.addFriendship(alice, dave, 'accepted')
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(3))
+    await user.type(box(), 'butler')
+    expect(await screen.findByText('No reviews match “butler”.')).toBeTruthy()
+  })
+
+  it('says when nothing matches, and clearing shows everything again', async () => {
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    await user.type(box(), 'zzzz')
+    expect(await screen.findByText('No reviews match “zzzz”.')).toBeTruthy()
+
+    await user.click(screen.getByText('Clear search'))
+    await waitFor(() => expect(cards()).toHaveLength(2))
+    expect(box().value).toBe('')
+  })
+})
+
+describe('hearts on reviews', () => {
+  const heart = (card) => within(card).getByRole('button', { name: /^(Like|Unlike) / })
+
+  it('likes and unlikes a review, with the real count, and it stays after a reload', async () => {
+    const r = review(bob, A, 'Like me')
+    backend.addUser({ username: 'erin' })
+    backend.review_likes.push({ review_id: r.id, user_id: cara.id, created_at: backend.now() })
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    expect(heart(cards()[0]).textContent).toBe('1')
+    expect(heart(cards()[0]).getAttribute('aria-pressed')).toBe('false')
+
+    await user.click(heart(cards()[0]))
+    await waitFor(() => expect(heart(cards()[0]).textContent).toBe('2'))
+    expect(heart(cards()[0]).getAttribute('aria-pressed')).toBe('true')
+    expect(backend.review_likes.filter((l) => l.review_id === r.id)).toHaveLength(2)
+
+    await goTo('#/home')
+    await goTo('#/community')
+    await waitFor(() => expect(heart(cards()[0]).getAttribute('aria-pressed')).toBe('true'))
+    expect(heart(cards()[0]).textContent).toBe('2')
+
+    await user.click(heart(cards()[0]))
+    await waitFor(() => expect(heart(cards()[0]).textContent).toBe('1'))
+    expect(backend.review_likes.some((l) => l.user_id === alice.id)).toBe(false)
+  })
+
+  it('never counts a fast double click twice', async () => {
+    review(bob, A, 'Click fast')
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    const gate = backend.hold('rpc:set_review_like')
+    await user.click(heart(cards()[0]))
+    await user.click(heart(cards()[0])) // unlike while the like is saving
+    await user.click(heart(cards()[0])) // and like again
+    gate.release()
+    await waitFor(() => expect(backend.review_likes).toHaveLength(1))
+    await waitFor(() => expect(heart(cards()[0]).textContent).toBe('1'))
+  })
+
+  it('puts the heart back and says so when saving fails', async () => {
+    review(bob, A, 'Flaky')
+    backend.failRpc('set_review_like', 'boom', { times: 1 })
+    const { user } = await open()
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    await user.click(heart(cards()[0]))
+    expect((await screen.findByRole('alert')).textContent).toBe("Couldn't save your like. Check your connection and try again.")
+    expect(heart(cards()[0]).getAttribute('aria-pressed')).toBe('false')
+    expect(heart(cards()[0]).textContent).toBe('0')
+  })
+
+  it('sends a logged-out visitor to log in instead', async () => {
+    review(bob, A, 'Public')
+    const { user } = await open('#/community', { as: null })
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    await user.click(heart(cards()[0]))
+    expect(window.location.hash).toBe('#/login')
+    expect(backend.callsTo('rpc:set_review_like')).toHaveLength(0)
+  })
+})
+
+describe('hearts on comments and replies', () => {
+  it('likes a comment and a reply on the discussion page', async () => {
+    const r = review(bob, A, 'Discuss')
+    const top = backend.addComment(cara, r, { body: 'Top comment' })
+    backend.addComment(bob, r, { body: 'A reply', parentId: top.id })
+    const { user } = await open(`#/u/bob/review/${r.id}`)
+    const likeComment = await screen.findByRole('button', { name: /^Like comment by cara/ })
+    const likeReply = screen.getByRole('button', { name: /^Like reply by bob/ })
+
+    await user.click(likeComment)
+    await user.click(likeReply)
+
+    await waitFor(() => expect(backend.comment_likes).toHaveLength(2))
+    expect(screen.getByRole('button', { name: /^Unlike comment by cara/ }).textContent).toBe('1')
   })
 })

@@ -19,6 +19,7 @@ import {
 import { userHref } from '../lib/route.js'
 import { useUserTiers } from '../lib/useUserTiers.js'
 import './ProfilePage.css'
+import { setCommentLike } from '../lib/likes.js'
 
 const LOAD_ERROR = "Couldn't load this review. Check your connection and try again."
 const COMMENTS_ERROR = "Couldn't load the comments. Check your connection and try again."
@@ -255,6 +256,7 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
           onDelete={remove}
           onReport={(comment, reason) => reportContent('comment', comment.id, reason)}
           onLogin={toLogin}
+          onLike={(comment, liked) => setCommentLike(comment.id, liked)}
         />
       )}
     </section>

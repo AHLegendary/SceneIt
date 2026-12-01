@@ -116,6 +116,7 @@ describe('rowToReview / rowToComment', () => {
     expect(reviews.rowToComment(COMMENT_ROW)).toEqual({
       id: COMMENT_ID, reviewId: REVIEW_ID, userId: ME, parentId: null, body: 'Agreed', username: null,
       createdAt: '2026-11-02T00:00:00Z', updatedAt: '2026-11-02T00:00:00Z', isHidden: false, hiddenReason: null,
+      likes: { count: 0, mine: false },
     })
     expect(reviews.rowToComment({ ...COMMENT_ROW, username: 'bob' }).username).toBe('bob')
   })
