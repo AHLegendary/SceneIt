@@ -149,6 +149,26 @@ select pg_temp.eq('anon can read the board', pg_temp.board(), 'Up F1 Ten Days:3 
 -- before: #/u/<name>/watchlist. The board itself only returns totals.)
 reset role;
 
+-- ------------------------------------------------------------ bookmark lists stay private (20261202032000)
+-- U1 has F1 (unreleased) and Past (released) saved.
+set local role anon;
+select pg_temp.eq('anon: cannot see someone''s upcoming bookmark',
+  (select count(*) from public.watchlist where movie_id = 980001), 0::bigint);
+select pg_temp.eq('anon: released watchlist entries stay visible',
+  (select count(*) > 0 from public.watchlist where movie_id = 980005), true);
+reset role;
+set local role authenticated;
+select pg_temp.act_as((select id from u where n = 5)); -- U5 never saved F1
+select pg_temp.eq('other user: cannot see others'' upcoming bookmarks',
+  (select count(*) from public.watchlist where movie_id = 980001), 0::bigint);
+select pg_temp.act_as((select id from u where n = 1));
+select pg_temp.eq('owner: sees own upcoming bookmark',
+  (select count(*) from public.watchlist where movie_id = 980001), 1::bigint);
+select pg_temp.eq('owner: sees own released entry',
+  (select count(*) from public.watchlist where movie_id = 980005 and user_id = (select id from u where n = 1)), 1::bigint);
+select pg_temp.eq('aggregate still counts every bookmark', (select bookmarks from public.get_popular_upcoming(50) where title = 'Up F1 Ten Days'), 3::bigint);
+reset role;
+
 -- ------------------------------------------------------------ release date changes
 -- F4 is moved earlier than F2/F3 -> it wins the tie now.
 update public.movies set release_date = pg_temp.today() + 2 where tmdb_id = 980004;
@@ -159,6 +179,10 @@ update public.movies set release_date = pg_temp.today() - 1 where tmdb_id = 9800
 select pg_temp.eq('released movie leaves the board', pg_temp.board(),
   'Up F4 Thirty Days:2 | Up F2 Five Days:2 | Up F3 Five Days:2');
 select pg_temp.eq('released movie stays on watchlists', (select count(*) from public.watchlist where movie_id = 980001), 3::bigint);
+set local role anon;
+select pg_temp.eq('once released, the entry is visible like any watchlist entry',
+  (select count(*) > 0 from public.watchlist where movie_id = 980001), true);
+reset role;
 
 -- ------------------------------------------------------------ top 50
 insert into public.movies (tmdb_id, title, year, genres, release_date)

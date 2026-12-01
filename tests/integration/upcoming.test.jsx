@@ -224,6 +224,26 @@ describe('Leaderboard: Popular Upcoming', () => {
   })
 })
 
+describe('bookmark lists stay private', () => {
+  it('others (and logged-out visitors) never read someone\'s upcoming bookmarks; the owner and the totals still do', async () => {
+    seedSaved([
+      { id: 965001, title: 'Secret Pick', date: day(12), by: [alice] },
+      { id: 965002, title: 'Old Favourite', date: day(-300), by: [alice] },
+    ])
+    const read = async (as) => {
+      const client = backend.createClient('http://x', 'anon', { auth: { persistSession: false } })
+      if (as) await client.auth.signInWithPassword({ email: as.email, password: as.password })
+      const { data } = await client.from('watchlist').select('movie_id').eq('user_id', alice.id)
+      return data.map((r) => r.movie_id).sort()
+    }
+    expect(await read(null)).toEqual([965002])
+    expect(await read(bob)).toEqual([965002])
+    expect(await read(alice)).toEqual([965001, 965002])
+    const anon = backend.createClient('http://x', 'anon', { auth: { persistSession: false } })
+    expect((await anon.rpc('get_popular_upcoming', { p_limit: 50 })).data.map((r) => [r.title, r.bookmarks])).toEqual([['Secret Pick', 1]])
+  })
+})
+
 describe('My List: Upcoming', () => {
   it('lists your saved upcoming movies soonest first; released ones stay on the watchlist', async () => {
     seedSaved([

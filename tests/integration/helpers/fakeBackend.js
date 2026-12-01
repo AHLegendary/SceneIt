@@ -1758,7 +1758,9 @@ class Query {
     switch (this.table) {
       case 'profiles': return b.canView(ctx.uid, row.id)
       case 'rankings': return b.canView(ctx.uid, row.user_id)
-      case 'watchlist': return b.canView(ctx.uid, row.user_id)
+      // 20261202032000: someone else's bookmark on an unreleased movie stays private.
+      case 'watchlist': return (ctx.uid !== null && row.user_id === ctx.uid)
+        || (b.canView(ctx.uid, row.user_id) && !((b.movies.find((m) => m.tmdb_id === row.movie_id)?.release_date ?? '') > b.todayUtc()))
       case 'friendships': return ctx.uid !== null && (row.requester_id === ctx.uid || row.addressee_id === ctx.uid)
       case 'reviews': return b.reviewVisible(ctx.uid, row)
       case 'review_comments': return b.commentVisible(ctx.uid, row)
