@@ -7,7 +7,9 @@
 import { movieFromDb } from './localStore.js'
 import { supabase } from './supabase.js'
 
+// 'all' = every ranking ever (no time window).
 export const PERIODS = ['weekly', 'monthly']
+export const BOARD_PERIODS = ['all', 'monthly', 'weekly']
 export const CATEGORIES = ['highest', 'watched']
 export const LEADERBOARD_ERROR = "Couldn't load the leaderboard. Check your connection and try again."
 
@@ -20,22 +22,23 @@ export function rowsToLeaderboard(rows) {
   for (const row of rows ?? []) {
     const movie = movieFromDb({ ...row, tmdb_id: row.movie_id })
     if (!movie) continue
-    out.push({ ...movie, score: Number(row.score), rankers: Number(row.rankers), rank: out.length + 1 })
+    // The catalog movie keeps its own genres; others use the database's.
+    const genres = movie.genres?.length ? movie.genres : Array.isArray(row.genres) ? row.genres : []
+    out.push({ ...movie, genres, score: Number(row.score), rankers: Number(row.rankers), rank: out.length + 1 })
   }
   return out
 }
 
-// Leaderboard for a period ('weekly' | 'monthly'), ordered by category:
-// 'highest' = best community score, 'watched' = most users ranked it.
-// Throws an Error with a user-facing message if the request fails.
-export async function fetchLeaderboard(period = 'weekly', category = 'highest', limit = 10) {
-  if (!PERIODS.includes(period)) throw new Error(`Unknown leaderboard period: ${period}`)
+// Leaderboard for a period ('all' | 'monthly' | 'weekly'), ordered by
+// category: 'highest' = best community score, 'watched' = most users ranked
+// it. genre (optional, e.g. 'Drama') limits the board to that genre, ranked
+// within it. Throws an Error with a user-facing message if the request fails.
+export async function fetchLeaderboard(period = 'weekly', category = 'highest', limit = 10, genre = null) {
+  if (!BOARD_PERIODS.includes(period)) throw new Error(`Unknown leaderboard period: ${period}`)
   if (!CATEGORIES.includes(category)) throw new Error(`Unknown leaderboard category: ${category}`)
-  const { data, error } = await supabase.rpc('get_leaderboard', {
-    p_period: period,
-    p_category: category,
-    p_limit: limit,
-  })
+  const args = { p_period: period, p_category: category, p_limit: limit }
+  if (genre) args.p_genre = genre
+  const { data, error } = await supabase.rpc('get_leaderboard', args)
   if (error) throw new Error(LEADERBOARD_ERROR)
   return rowsToLeaderboard(data)
 }

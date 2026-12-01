@@ -1,0 +1,28 @@
+/* Heart + count (LikeButton): review cards on Community, comments and
+   replies on a review's discussion page. */
+.like { position: relative; display: inline-flex; align-items: center; }
+.like__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+  background: none;
+  color: #f45d79;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 8px;
+}
+.like__btn .icon { transition: transform var(--fast) var(--ease); }
+.like__btn:hover .icon { transform: scale(1.12); }
+.like__btn.is-liked .icon { filter: drop-shadow(0 0 6px rgb(244 93 121 / 0.5)); }
+.like__btn:active .icon { transform: scale(0.9); }
+.like__btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.like__error { position: absolute; left: 0; top: calc(100% + 4px); white-space: nowrap; font-size: 12px; color: #ffb3bb; z-index: 1; }
+.like--small .like__btn { gap: 6px; font-size: 13px; padding: 2px; }
+@media (max-width: 900px) {
+  .like__btn { min-height: 40px; min-width: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .like__btn .icon { transition: none; }
+}

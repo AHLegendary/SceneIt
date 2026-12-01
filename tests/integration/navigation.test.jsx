@@ -21,7 +21,7 @@ const menu = () => document.querySelector('[role="menu"][aria-label="Profile men
 describe('pages in the URL hash', () => {
   it.each([
     ['#/home', { level: 1, name: /welcome to sceneit/i }],
-    ['#/leaderboard', { level: 1, name: 'Leaderboard' }],
+    ['#/leaderboard', { level: 1, name: 'Movie Leaderboard' }],
     ['#/my-list', { level: 1, name: 'My List' }],
     ['#/for-you', { level: 1, name: 'For You' }],
     ['#/friends', { level: 1, name: 'Friends' }],
@@ -41,7 +41,7 @@ describe('pages in the URL hash', () => {
     await ready({ loggedIn: true })
 
     await goTo('#/leaderboard')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Leaderboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Movie Leaderboard' })).toBeTruthy()
     await goTo('#/friends')
     expect(await screen.findByRole('heading', { level: 1, name: 'Friends' })).toBeTruthy()
     await goTo('#/home')
@@ -75,7 +75,7 @@ describe('header', () => {
     await open({ hash: '#/leaderboard' })
     await ready({ loggedIn: true })
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Leaderboard' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Movie Leaderboard' })).toBeTruthy()
     expect(nav().getByRole('button', { name: 'Community' }).getAttribute('aria-current')).toBe('page')
   })
 

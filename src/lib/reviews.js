@@ -62,7 +62,7 @@ export function rowToReview(row) {
 }
 
 // Comment row -> { id, reviewId, userId, parentId, body, createdAt, updatedAt,
-// username, isHidden, hiddenReason }. username is only there when the row came
+// username, isHidden, hiddenReason, likes: { count, mine } }. username is only there when the row came
 // from get_review_comments (null otherwise).
 //
 // A hidden comment is a placeholder for everyone except its author and
@@ -80,6 +80,7 @@ export function rowToComment(row) {
     body: row.body,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    likes: { count: Number(row.like_count ?? 0), mine: Boolean(row.liked_by_me) },
   }
 }
 

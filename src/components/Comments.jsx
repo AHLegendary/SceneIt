@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Avatar from './Avatar.jsx'
+import LikeButton from './LikeButton.jsx'
 import ReportControl from './ReportControl.jsx'
 import ReviewEditor from './ReviewEditor.jsx'
 import { moderateText } from '../lib/moderation.js'
@@ -21,10 +22,12 @@ import { userHref } from '../lib/route.js'
 //   flashId         id of a comment to highlight for a moment (a notification link), or null
 //   onReport        async (comment, reason)
 //   onLogin         what the "Log in" button does when logged out
+//   onLike          async (comment, liked) => { liked, count }: hearts on
+//                   comments and replies (left out = no hearts)
 //
 // The handlers throw an Error with a readable message on failure; the form
 // that called them shows it and keeps what was typed.
-export default function Comments({ comments, viewerId, reviewAuthorId, canWrite, closed = false, flashId = null, onAdd, onEdit, onDelete, onReport, onLogin }) {
+export default function Comments({ comments, viewerId, reviewAuthorId, canWrite, closed = false, flashId = null, onAdd, onEdit, onDelete, onReport, onLogin, onLike }) {
   const thread = threadComments(comments)
   // Comments a moderator removed show as a placeholder for everyone else; they
   // keep their place in the thread (so replies stay) but don't count.
@@ -64,6 +67,8 @@ export default function Comments({ comments, viewerId, reviewAuthorId, canWrite,
                 onEdit={onEdit}
                 onDelete={onDelete}
                 onReport={onReport}
+                onLike={onLike}
+                onLogin={onLogin}
               />
               {comment.replies.length > 0 && (
                 <ul className="comments__replies" aria-label={`Replies to ${comment.username ?? 'this comment'}`}>
@@ -79,6 +84,8 @@ export default function Comments({ comments, viewerId, reviewAuthorId, canWrite,
                         onEdit={onEdit}
                         onDelete={onDelete}
                         onReport={onReport}
+                        onLike={onLike}
+                        onLogin={onLogin}
                       />
                     </li>
                   ))}
@@ -106,7 +113,7 @@ function formatDate(iso) {
 //   Edit    your own
 //   Delete  your own, or any comment on a review you wrote
 //   Report  other people's, when logged in
-function Comment({ comment, viewerId, reviewAuthorId, canWrite, canReply = false, flashing = false, onAdd, onEdit, onDelete, onReport }) {
+function Comment({ comment, viewerId, reviewAuthorId, canWrite, canReply = false, flashing = false, onAdd, onEdit, onDelete, onReport, onLike, onLogin }) {
   // 'view' | 'edit' | 'reply' | 'delete'
   const [mode, setMode] = useState('view')
   const [error, setError] = useState(null)
@@ -187,6 +194,16 @@ function Comment({ comment, viewerId, reviewAuthorId, canWrite, canReply = false
 
         {mode !== 'edit' && mode !== 'delete' && (
           <div className="comment__actions">
+            {onLike && !comment.isHidden && (
+              <LikeButton
+                className="like--small"
+                size={16}
+                likes={comment.likes ?? { count: 0, mine: false }}
+                label={`${comment.parentId ? 'reply' : 'comment'} by ${name}`}
+                onSave={(liked) => onLike(comment, liked)}
+                onLogin={viewerId === null ? onLogin ?? (() => {}) : null}
+              />
+            )}
             {canWrite && canReply && !comment.isHidden && (
               <button type="button" className="linkbtn" onClick={() => { setError(null); setMode(mode === 'reply' ? 'view' : 'reply') }} aria-label={`Reply to ${name}`}>
                 Reply

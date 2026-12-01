@@ -1,28 +1,34 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { SearchField } from './CommunitySearch.jsx'
+import FeedReviewCard from './FeedReviewCard.jsx'
 import Icon from './Icon.jsx'
-import ReviewCard from './ReviewCard.jsx'
 import Segmented from './Segmented.jsx'
+import { setReviewLike } from '../lib/likes.js'
 import { useNavMemory } from '../lib/navMemory.js'
 import { FEED_MAX, FEED_PAGE, fetchReviewFeed } from '../lib/reviewFeed.js'
 import { reviewHref, userHref } from '../lib/route.js'
 import { useNearBottom } from '../lib/useNearBottom.js'
 
 const SCOPE_OPTIONS = [
-  { id: 'friends', label: 'Friends' },
   { id: 'everyone', label: 'Everyone' },
+  { id: 'friends', label: 'Friends' },
 ]
 const SORT_OPTIONS = [
   { id: 'recent', label: 'Recent' },
-  { id: 'discussed', label: 'Most discussed' },
+  { id: 'discussed', label: 'Most Discussed' },
 ]
+// How long typing must pause before the search is sent.
+const SEARCH_DELAY = 300
 
 const EMPTY_TEXT = {
   everyone: 'No reviews yet. Rank a movie and write the first one.',
   friends: 'No reviews from your friends yet. Switch to Everyone, or add some friends.',
 }
 
-// The Community page's Reviews tab: one centered column of review cards from
-// the whole community, or just your friends, newest or most discussed first.
+// The Community page's Reviews tab: one column of review cards from the whole
+// community, or just your friends, newest or most discussed first, optionally
+// narrowed by a search for a movie title or a reviewer's username (searched in
+// the database, across every review; never the review text).
 // Only people whose profile you may see appear (the database decides), and
 // only reviews, so every card has text. It grows as you scroll, 20 at a time.
 //
@@ -36,6 +42,13 @@ export default function ReviewsFeed({ account, onOpen }) {
   const { recalled, save } = useNavMemory('community-reviews')
   const [scope, setScope] = useState(recalled?.scope ?? 'everyone')
   const [sort, setSort] = useState(recalled?.sort ?? 'recent')
+  // What's typed, and the search actually sent (after a short pause).
+  const [typed, setTyped] = useState(recalled?.query ?? '')
+  const [query, setQuery] = useState(recalled?.query ?? '')
+  useEffect(() => {
+    const id = setTimeout(() => setQuery(typed.trim()), SEARCH_DELAY)
+    return () => clearTimeout(id)
+  }, [typed])
   // The loaded pages: { key, items, hasMore }. `key` says which filters (and
   // which viewer) they are for, so a change shows "Loading" instead of the
   // previous list.
@@ -50,13 +63,13 @@ export default function ReviewsFeed({ account, onOpen }) {
 
   // Logged out there is only "Everyone".
   const activeScope = signedIn ? scope : 'everyone'
-  const key = `${activeScope}|${sort}|${viewerId}|${attempt}`
+  const key = `${activeScope}|${sort}|${viewerId}|${attempt}|${query}`
   const loaded = feed?.key === key ? feed : null
 
   // Hold the state for Back.
   useEffect(() => {
-    save({ scope, sort, feed })
-  }, [save, scope, sort, feed])
+    save({ scope, sort, feed, query })
+  }, [save, scope, sort, feed, query])
 
   // The first page. Waits for the login check: what you may see depends on it.
   // When the same list is already on screen (restored after Back), it asks for
@@ -66,7 +79,7 @@ export default function ReviewsFeed({ account, onOpen }) {
     let current = true
     const cached = feedRef.current?.key === key ? feedRef.current : null
     const limit = cached ? Math.min(Math.max(cached.items.length, FEED_PAGE), FEED_MAX) : FEED_PAGE
-    fetchReviewFeed({ scope: activeScope, sort, limit, offset: 0 }).then(
+    fetchReviewFeed({ scope: activeScope, sort, limit, offset: 0, query }).then(
       ({ items, count }) => {
         if (!current) return
         setFeed({ key, items, hasMore: count >= limit })
@@ -77,13 +90,13 @@ export default function ReviewsFeed({ account, onOpen }) {
     return () => {
       current = false
     }
-  }, [key, accountLoading, activeScope, sort])
+  }, [key, accountLoading, activeScope, sort, query])
 
   const loadMore = useCallback(() => {
     const showing = feedRef.current
     if (!showing || showing.key !== key || !showing.hasMore) return
     setMore({ key, status: 'loading', message: null })
-    fetchReviewFeed({ scope: activeScope, sort, limit: FEED_PAGE, offset: showing.items.length }).then(
+    fetchReviewFeed({ scope: activeScope, sort, limit: FEED_PAGE, offset: showing.items.length, query }).then(
       ({ items, count }) => {
         // Ignore the answer if the filters changed while it was on its way.
         setFeed((previous) => {
@@ -95,26 +108,53 @@ export default function ReviewsFeed({ account, onOpen }) {
       },
       (error) => setMore({ key, status: 'error', message: error.message }),
     )
-  }, [key, activeScope, sort])
+  }, [key, activeScope, sort, query])
 
   const moreStatus = more.key === key ? more.status : 'idle'
   const sentinel = useNearBottom(loadMore, Boolean(loaded?.hasMore) && moreStatus === 'idle', loaded?.items.length ?? 0)
 
+  // A like changes one card; keep the loaded list in step so Back restores it.
+  const rememberLike = useCallback((reviewId, likes) => {
+    setFeed((previous) => previous && {
+      ...previous,
+      items: previous.items.map((item) => (item.review.id === reviewId ? { ...item, likes } : item)),
+    })
+  }, [])
+  const toLogin = () => {
+    window.location.hash = '/login'
+  }
+
   let body
   if (loaded) {
     body = loaded.items.length === 0 ? (
-      <p className="uprofile__muted">{EMPTY_TEXT[activeScope]}</p>
+      <div className="cm-empty" role="status">
+        {query ? (
+          <>
+            <p>No reviews match “{query}”.</p>
+            <button type="button" className="cm-linkbtn" onClick={() => { setTyped(''); setQuery('') }}>Clear search</button>
+          </>
+        ) : (
+          <p>{EMPTY_TEXT[activeScope]}</p>
+        )}
+      </div>
     ) : (
-      <ul className="feed__list">
-        {loaded.items.map(({ review, author, movie, score }) => (
+      <ul className="cm-feed" aria-label={query ? `Reviews matching ${query}` : 'Reviews'}>
+        {loaded.items.map(({ review, author, movie, score, likes }) => (
           <li key={review.id}>
-            <ReviewCard
+            <FeedReviewCard
               movie={movie}
               score={score}
               review={review}
+              likes={likes}
               author={{ id: author.id, username: author.username, href: author.id === viewerId ? '#/profile' : userHref(author.username) }}
               onOpenMovie={onOpen}
               commentsHref={reviewHref(author.username, review.id)}
+              onLike={async (liked) => {
+                const saved = await setReviewLike(review.id, liked)
+                rememberLike(review.id, { count: saved.count, mine: saved.liked })
+                return saved
+              }}
+              onLogin={signedIn ? null : toLogin}
             />
           </li>
         ))}
@@ -128,21 +168,29 @@ export default function ReviewsFeed({ account, onOpen }) {
       </div>
     )
   } else {
-    body = <p className="uprofile__muted">Loading reviews…</p>
+    body = <p className="cm-muted" role="status">{query ? 'Searching reviews…' : 'Loading reviews…'}</p>
   }
 
   return (
-    <section className="page feed">
-      <header className="page__head">
-        <div>
-          <h1 className="page__title"><Icon name="clapper" size={30} />Reviews</h1>
-          <p className="page__sub">What the SceneIt community is saying about the movies they rank.</p>
-        </div>
-        <div className="page__controls">
-          {signedIn && <Segmented label="Show reviews from" options={SCOPE_OPTIONS} value={scope} onChange={setScope} />}
-          <Segmented label="Sort reviews by" options={SORT_OPTIONS} value={sort} onChange={setSort} />
-        </div>
+    <section className="page feed cm-page cm-reviews">
+      <header className="cm-head">
+        <h1 className="cm-title"><Icon name="community" size={40} strokeWidth={2} />Reviews</h1>
+        <p className="cm-sub">What the SceneIt community is saying about the movies they rank.</p>
       </header>
+
+      <div className="cm-toolbar">
+        <Segmented label="Sort reviews by" options={SORT_OPTIONS} value={sort} onChange={setSort} />
+        <div className="cm-toolbar__end">
+          {signedIn && <AudienceSelect value={scope} onChange={setScope} />}
+          <SearchField
+            value={typed}
+            onChange={setTyped}
+            onClear={() => { setTyped(''); setQuery('') }}
+            placeholder="Search reviews..."
+            label="Search reviews by movie title or username"
+          />
+        </div>
+      </div>
 
       {body}
 
@@ -155,5 +203,21 @@ export default function ReviewsFeed({ account, onOpen }) {
       )}
       {loaded?.hasMore && <div ref={sentinel} className="recent__more" aria-hidden="true" />}
     </section>
+  )
+}
+
+// Everyone / Friends, as a pill-shaped dropdown (a real <select>, so keyboard
+// and screen readers work as usual), with the people icon and a chevron.
+function AudienceSelect({ value, onChange }) {
+  const id = useId()
+  return (
+    <label className="cm-select" htmlFor={id}>
+      <Icon name="users" size={20} />
+      <span className="sr-only">Show reviews from</span>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {SCOPE_OPTIONS.map((opt) => <option key={opt.id} value={opt.id}>{opt.label}</option>)}
+      </select>
+      <Icon name="chevronDown" size={18} className="cm-select__chevron" />
+    </label>
   )
 }

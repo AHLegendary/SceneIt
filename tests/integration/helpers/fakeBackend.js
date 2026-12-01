@@ -108,6 +108,8 @@ export class FakeBackend {
     this.reviews = [] // { id, user_id, movie_id, body, is_spoiler, created_at, updated_at, hidden_at, hidden_by, hidden_reason }
     this.review_comments = [] // { id, review_id, user_id, parent_id, body, created_at, updated_at, hidden_at, hidden_by, hidden_reason }
     this.reports = [] // { id, reporter_id, target_type, target_id, reason, created_at, target_user_id, review_id, target_body, status, resolved_by, resolved_at }
+    this.review_likes = [] // { review_id, user_id, created_at } (20261201000000_community_likes_search)
+    this.comment_likes = [] // { comment_id, user_id, created_at }
     this.blends = [] // { id, owner_id, created_at }
     this.blend_members = [] // { blend_id, user_id, joined_at }
     this.blend_invites = [] // { id, blend_id, inviter_id, invitee_id, status, created_at, expires_at }
@@ -533,7 +535,11 @@ export class FakeBackend {
   deleteReviews(test) {
     const gone = new Set(this.reviews.filter(test).map((r) => r.id))
     this.reviews = this.reviews.filter((r) => !gone.has(r.id))
+    const goneComments = new Set(this.review_comments.filter((c) => gone.has(c.review_id)).map((c) => c.id))
     this.review_comments = this.review_comments.filter((c) => !gone.has(c.review_id))
+    // on delete cascade
+    this.review_likes = this.review_likes.filter((l) => !gone.has(l.review_id))
+    this.comment_likes = this.comment_likes.filter((l) => !goneComments.has(l.comment_id))
   }
 
   // Port of is_moderator() in 20261119000000_moderation_hidden.sql.
@@ -720,8 +726,32 @@ export class FakeBackend {
           username: masked ? null : row.username,
           is_hidden: Boolean(c.hidden_at),
           hidden_reason: masked ? null : hiddenReason,
+          like_count: this.comment_likes.filter((l) => l.comment_id === c.id).length,
+          liked_by_me: uid !== null && this.comment_likes.some((l) => l.comment_id === c.id && l.user_id === uid),
         }
       })
+  }
+
+  // Port of set_review_like / set_comment_like (20261201000000_community_likes_search).
+  setReviewLike(uid, reviewId, liked) {
+    if (!uid) throw pgError('not_authenticated', '28000')
+    const review = this.reviews.find((r) => r.id === reviewId)
+    if (!review || !this.canView(uid, review.user_id) || review.hidden_at) throw pgError('not_found', 'P0002')
+    const has = this.review_likes.some((l) => l.review_id === reviewId && l.user_id === uid)
+    if (liked && !has) this.review_likes.push({ review_id: reviewId, user_id: uid, created_at: this.now() })
+    if (!liked) this.review_likes = this.review_likes.filter((l) => !(l.review_id === reviewId && l.user_id === uid))
+    return [{ liked: Boolean(liked), like_count: this.review_likes.filter((l) => l.review_id === reviewId).length }]
+  }
+
+  setCommentLike(uid, commentId, liked) {
+    if (!uid) throw pgError('not_authenticated', '28000')
+    const comment = this.review_comments.find((c) => c.id === commentId)
+    const review = comment && this.reviews.find((r) => r.id === comment.review_id)
+    if (!comment || comment.hidden_at || !review || review.hidden_at || !this.canView(uid, review.user_id)) throw pgError('not_found', 'P0002')
+    const has = this.comment_likes.some((l) => l.comment_id === commentId && l.user_id === uid)
+    if (liked && !has) this.comment_likes.push({ comment_id: commentId, user_id: uid, created_at: this.now() })
+    if (!liked) this.comment_likes = this.comment_likes.filter((l) => !(l.comment_id === commentId && l.user_id === uid))
+    return [{ liked: Boolean(liked), like_count: this.comment_likes.filter((l) => l.comment_id === commentId).length }]
   }
 
   // Test helper: a comment as if the user had written it.
@@ -1076,15 +1106,20 @@ export class FakeBackend {
   // Port of get_review_feed (20261115000000_review_feed.sql): a page of
   // reviews you may see, with the author, the movie, the comment count and
   // the author's score (only once they've ranked 10 movies, SCORE_UNLOCK).
-  getReviewFeed(uid, { scope = 'everyone', sort = 'recent', limit = 20, offset = 0 } = {}) {
+  getReviewFeed(uid, { scope = 'everyone', sort = 'recent', limit = 20, offset = 0, query = null } = {}) {
     if (!['everyone', 'friends'].includes(scope)) throw pgError('Scope must be everyone or friends', '22023')
     if (!['recent', 'discussed'].includes(sort)) throw pgError('Sort must be recent or discussed', '22023')
     const cap = Math.min(Math.max(limit ?? 20, 1), 200)
     const skip = Math.max(offset ?? 0, 0)
     const comments = (reviewId) => this.review_comments.filter((c) => c.review_id === reviewId && !c.hidden_at).length
 
+    // 20261201000000: optional search over the movie title or username, never the text.
+    const needle = query?.trim() ? query.trim().slice(0, 100).toLowerCase() : null
+    const matches = (r) => !needle
+      || (this.movies.find((m) => m.tmdb_id === r.movie_id)?.title ?? '').toLowerCase().includes(needle)
+      || (this.profiles.find((p) => p.id === r.user_id)?.username ?? '').toLowerCase().includes(needle)
     const visible = this.reviews.filter(
-      (r) => this.canView(uid, r.user_id) && !r.hidden_at && (scope === 'everyone' || (uid !== null && r.user_id !== uid && this.areFriends(uid, r.user_id))),
+      (r) => this.canView(uid, r.user_id) && !r.hidden_at && (scope === 'everyone' || (uid !== null && r.user_id !== uid && this.areFriends(uid, r.user_id))) && matches(r),
     )
     visible.sort(
       (a, b) =>
@@ -1116,15 +1151,19 @@ export class FakeBackend {
         updated_at: r.updated_at,
         comment_count: comments(r.id),
         score: rankedCount >= 10 && own ? Math.round(own.score * 10) / 10 : null,
+        like_count: this.review_likes.filter((l) => l.review_id === r.id).length,
+        liked_by_me: uid !== null && this.review_likes.some((l) => l.review_id === r.id && l.user_id === uid),
       }]
     })
   }
 
   // Port of get_leaderboard (latest version, in the ranking_categories migration).
-  getLeaderboard(period = 'weekly', category = 'highest', limit = 10) {
-    const days = { weekly: 7, monthly: 30 }[period]
+  // 20261201000000: period 'all' (no window), an optional genre (ranked within
+  // it) and each movie's genres.
+  getLeaderboard(period = 'weekly', category = 'highest', limit = 10, genre = null) {
+    const days = { weekly: 7, monthly: 30, all: Infinity }[period]
     if (!days) return []
-    const cutoff = Date.now() - days * 86400000
+    const cutoff = days === Infinity ? -Infinity : Date.now() - days * 86400000
 
     const scored = this.userMovieScores()
       .filter((s) => new Date(s.created_at).getTime() >= cutoff)
@@ -1139,8 +1178,9 @@ export class FakeBackend {
     for (const [movieId, scores] of byMovie) {
       const movie = this.movies.find((m) => m.tmdb_id === movieId)
       if (!movie) continue
+      if (genre?.trim() && !(movie.genres ?? []).includes(genre.trim())) continue
       const avg = scores.reduce((a, b) => a + b, 0) / scores.length
-      rows.push({ movie_id: movieId, title: movie.title, year: movie.year, poster_path: movie.poster_path, score: Math.round(avg * 10) / 10, rankers: scores.length })
+      rows.push({ movie_id: movieId, title: movie.title, year: movie.year, poster_path: movie.poster_path, score: Math.round(avg * 10) / 10, rankers: scores.length, genres: movie.genres ?? [] })
     }
     rows.sort((a, b) =>
       (category === 'watched' ? b.rankers - a.rankers : 0) || b.score - a.score || b.rankers - a.rankers || a.title.localeCompare(b.title),
@@ -1395,7 +1435,11 @@ class FakeClient {
         case 'open_notification':
           return { data: b.openNotification(uid, args.p_id), error: null }
         case 'get_review_feed':
-          return { data: b.getReviewFeed(uid, { scope: args.p_scope, sort: args.p_sort, limit: args.p_limit, offset: args.p_offset }), error: null }
+          return { data: b.getReviewFeed(uid, { scope: args.p_scope, sort: args.p_sort, limit: args.p_limit, offset: args.p_offset, query: args.p_query ?? null }), error: null }
+        case 'set_review_like':
+          return { data: b.setReviewLike(uid, args.p_review_id, args.p_liked), error: null }
+        case 'set_comment_like':
+          return { data: b.setCommentLike(uid, args.p_comment_id, args.p_liked), error: null }
         case 'get_reports':
           return { data: b.getReports(uid, { status: args.p_status, limit: args.p_limit, offset: args.p_offset }), error: null }
         case 'moderate_content':
@@ -1404,7 +1448,7 @@ class FakeClient {
         case 'get_review_comments':
           return { data: b.getReviewComments(uid, args.p_review_id), error: null }
         case 'get_leaderboard':
-          return { data: b.getLeaderboard(args.p_period, args.p_category, args.p_limit), error: null }
+          return { data: b.getLeaderboard(args.p_period, args.p_category, args.p_limit, args.p_genre ?? null), error: null }
         case 'claim_omdb_call':
           // Revoked from the browser's roles; only the service role may call it.
           if (!ctx.service) return { data: null, error: pgError('permission denied for function claim_omdb_call', '42501') }
