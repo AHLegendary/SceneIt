@@ -47,7 +47,7 @@ const ERROR_MESSAGES = {
   invite_invalid: 'This invite is no longer valid.',
   invite_expired: 'This invite has expired. Ask for a new one.',
   blend_not_found: BLEND_GONE,
-  name_invalid: `A blend name can be up to ${BLEND_NAME_MAX} characters.`,
+  name_invalid: `A blend name needs a visible character and can be up to ${BLEND_NAME_MAX} characters.`,
   cannot_remove_owner: "The owner can't be removed. Leaving disbands the blend instead.",
   not_member: "They're no longer in this blend.",
 }
@@ -355,11 +355,27 @@ export async function leaveBlend(blendId) {
   return result
 }
 
+// Invisible format characters (zero-width space, joiners, BOM, soft hyphen,
+// direction marks...) and whitespace, which add nothing you can see. Keep in
+// step with public.blend_name_visible() in 20261202010100_blend_management_fixes.sql.
+const INVISIBLE = /[\s\u00AD\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0]|\u034F|\p{Variation_Selector}/gu
+
+// A blend name cleaned the way the database cleans it, and whether it's
+// allowed. Length is in characters (code points), like Postgres's
+// char_length, so an emoji counts once, not as two UTF-16 units.
+export function checkBlendName(name) {
+  const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
+  const length = [...clean].length
+  if (!clean) return { clean, length, ok: true }
+  const visible = clean.replace(INVISIBLE, '') !== ''
+  return { clean, length, ok: visible && length <= BLEND_NAME_MAX, visible }
+}
+
 // Owner only (the database checks). Blank goes back to the members' names.
 // Returns the saved name, or null for the default.
 export async function renameBlend(blendId, name) {
-  const clean = String(name ?? '').replace(/\s+/g, ' ').trim()
-  if (clean.length > BLEND_NAME_MAX) throw new BlendError(ERROR_MESSAGES.name_invalid, 'name_invalid')
+  const { clean, ok } = checkBlendName(name)
+  if (!ok) throw new BlendError(ERROR_MESSAGES.name_invalid, 'name_invalid')
   const saved = await call('rename_blend', { p_blend_id: blendId, p_name: clean }, MANAGE_ERROR)
   await loadBlends()
   return saved ?? null

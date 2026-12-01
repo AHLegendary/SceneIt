@@ -9,6 +9,7 @@ import {
   BLEND_NAME_MAX,
   blendDisplayName,
   cancelBlendInvite,
+  checkBlendName,
   inviteToBlend,
   removeBlendMember,
   renameBlend,
@@ -46,6 +47,7 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
   const full = members.length >= BLEND_MAX_MEMBERS
   const open = Math.max(0, BLEND_MAX_MEMBERS - members.length)
   const defaultName = blendDisplayName(null, members.map((m) => m.username))
+  const nameCheck = checkBlendName(draft)
 
   // Friends who aren't in the blend and don't have an open invite.
   const invitable = useMemo(() => {
@@ -165,18 +167,25 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
               id={`${titleId}-name`}
               className="mb-input"
               value={draft}
-              maxLength={BLEND_NAME_MAX}
               placeholder={defaultName}
+              aria-invalid={!nameCheck.ok}
+              aria-describedby={`${titleId}-name-hint`}
               onChange={(e) => { setDraft(e.target.value); setSaved(false) }}
               disabled={saving}
               autoComplete="off"
             />
-            <button type="submit" className="btn btn--sm" disabled={saving || draft.trim() === (name ?? '')}>
+            <button type="submit" className="btn btn--sm" disabled={saving || !nameCheck.ok || nameCheck.clean === (name ?? '')}>
               {saving ? 'Saving…' : 'Save name'}
             </button>
           </div>
-          <p className="mb-manage__hint" role="status">
-            {saved ? 'Saved.' : `Leave it blank to use everyone's names. Up to ${BLEND_NAME_MAX} characters.`}
+          <p className="mb-manage__hint" id={`${titleId}-name-hint`} role="status">
+            {saved
+              ? 'Saved.'
+              : nameCheck.length > BLEND_NAME_MAX
+                ? `That's ${nameCheck.length} characters. A name can be up to ${BLEND_NAME_MAX}.`
+                : nameCheck.clean && !nameCheck.visible
+                  ? 'Use at least one visible character, or leave it blank.'
+                  : `Leave it blank to use everyone's names. Up to ${BLEND_NAME_MAX} characters.`}
           </p>
         </form>
 
