@@ -1,18 +1,21 @@
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon.jsx'
-import MovieCard from '../components/MovieCard.jsx'
-import MovieRow from '../components/MovieRow.jsx'
+import CinematicBackdrop from '../features/home/CinematicBackdrop.jsx'
+import CurvedHero from '../features/home/CurvedHero.jsx'
+import CurvedMovieCarousel from '../features/home/CurvedMovieCarousel.jsx'
+import GlassMovieCard from '../features/home/GlassMovieCard.jsx'
+import '../features/home/cinematicHome.css'
 import { topGenre } from '../features/profile/topGenre.js'
 import { favoritesOf, mergeTmdbRecs, RECS_UNLOCK } from '../features/recommendations/recommend.js'
 import { loadFriendsActivity, loadTrending } from '../lib/homeData.js'
 import { fetchLeaderboard } from '../lib/leaderboard.js'
-import { imageUrl, movieFromDb } from '../lib/localStore.js'
+import { movieFromDb } from '../lib/localStore.js'
 import { getRecommendations } from '../lib/movies.js'
 import { useFriendGroups, useFriends } from '../lib/useFriends.js'
 import { useMyTiers } from '../lib/useMyList.js'
 
-// Homepage: a welcome beside a spotlight of the #1 trending movie, then
-// Netflix-style rows. Public rows (Trending, Top Ranked,
+// Homepage: a welcome over a little theater beside a curved glass screen with
+// the #1 trending movie, then curved rows of glass cards. Public rows (Trending, Top Ranked,
 // Most Watched) show for everyone; personalized rows (recommendations,
 // Recently Ranked by Friends) only once the user is logged in and only from
 // their real data.
@@ -33,8 +36,10 @@ export default function HomePage({ account, onOpen, onRank, onNavigate }) {
   }, [attempt])
 
   return (
-    <div className="home">
-      <div className="home__top">
+    <div className="home ch">
+      <span className="ch-ambient" aria-hidden="true" />
+      <div className="home__top ch-top">
+        <CinematicBackdrop />
         <section className="welcome" aria-label="Welcome to SceneIt">
           <h1 className="welcome__title">Welcome to <em>SceneIt</em></h1>
           <p className="welcome__text">Rank the movies you've seen head-to-head, and see what your friends think.</p>
@@ -45,7 +50,7 @@ export default function HomePage({ account, onOpen, onRank, onNavigate }) {
             </button>
           )}
         </section>
-        <Spotlight movie={trending?.movies.find((m) => m.backdrop_path)} live={trending?.live} onOpen={onOpen} />
+        <CurvedHero movie={trending?.movies.find((m) => m.backdrop_path)} live={trending?.live} onOpen={onOpen} />
       </div>
       <div className="home__rows">
         {/* Picks go first so people actually find them (issue #38). */}
@@ -76,37 +81,18 @@ export default function HomePage({ account, onOpen, onRank, onNavigate }) {
   )
 }
 
-// One still backdrop of the #1 trending movie. Static on purpose: it acts
-// (opens details) instead of cycling. Renders nothing until trending loads.
-function Spotlight({ movie, live, onOpen }) {
-  if (!movie) return null
-  const meta = [movie.year, movie.genres?.slice(0, 2).join(' · ')].filter(Boolean).join(' · ')
-  return (
-    <section className="spotlight" aria-label="Trending spotlight">
-      <img className="spotlight__img" src={imageUrl(movie.backdrop_path, 'w1280')} alt="" decoding="async" />
-      <span className="spotlight__fade" />
-      <div className="spotlight__content">
-        <p className="spotlight__eyebrow">{live ? '#1 Trending Now' : 'Popular on SceneIt'}</p>
-        <h2 className="spotlight__title">{movie.title}</h2>
-        {meta && <p className="spotlight__meta">{meta}</p>}
-        <button type="button" className="btn btn--accent" onClick={() => onOpen(movie)}>View details</button>
-      </div>
-    </section>
-  )
-}
-
 function TrendingRow({ result, onRetry, onOpen, inList }) {
   return (
-    <MovieRow
+    <CurvedMovieCarousel
       title="Trending Now"
       status={result ? undefined : 'loading'}
       onRetry={onRetry}
       meta={result && !result.live ? <span className="row-note">Popular on SceneIt</span> : null}
     >
       {result?.movies.map((movie) => (
-        <MovieCard key={movie.id} movie={movie} onOpen={onOpen} ranked={inList.has(movie.id)} />
+        <GlassMovieCard key={movie.id} movie={movie} onOpen={onOpen} ranked={inList.has(movie.id)} />
       ))}
-    </MovieRow>
+    </CurvedMovieCarousel>
   )
 }
 
@@ -130,7 +116,7 @@ function CommunityRow({ category, title, icon, onOpen, inList, tiers, required =
   if (result && !result.error && result.rows.length === 0 && !required) return null
 
   return (
-    <MovieRow
+    <CurvedMovieCarousel
       title={title}
       icon={icon}
       status={!result ? 'loading' : result.error ? 'error' : undefined}
@@ -139,7 +125,7 @@ function CommunityRow({ category, title, icon, onOpen, inList, tiers, required =
       empty={result && result.rows.length === 0 ? 'Nobody has ranked anything this month yet. Be the first.' : null}
     >
       {result?.rows.map((movie) => (
-        <MovieCard
+        <GlassMovieCard
           key={movie.id}
           movie={movie}
           rank={movie.rank}
@@ -148,7 +134,7 @@ function CommunityRow({ category, title, icon, onOpen, inList, tiers, required =
           ranked={inList.has(movie.id)}
         />
       ))}
-    </MovieRow>
+    </CurvedMovieCarousel>
   )
 }
 
@@ -191,7 +177,7 @@ function RecommendationRow({ tiers, inList, onOpen, onRank, onNavigate }) {
 
   if (count < RECS_UNLOCK) {
     return (
-      <MovieRow
+      <CurvedMovieCarousel
         title="Picked for You"
         icon="sparkle"
         empty={
@@ -231,11 +217,11 @@ function RecommendationRow({ tiers, inList, onOpen, onRank, onNavigate }) {
   }
   const status = !loaded ? 'loading' : loaded.error ? 'error' : undefined
   const row = (title, movies, extra) => (
-    <MovieRow title={title} icon="clapper" seeAll="See all recommendations" onSeeAll={() => onNavigate('for-you')} {...extra}>
+    <CurvedMovieCarousel title={title} icon="clapper" seeAll="See all recommendations" onSeeAll={() => onNavigate('for-you')} {...extra}>
       {movies.map((movie) => (
-        <MovieCard key={movie.id} movie={movie} onOpen={onOpen} />
+        <GlassMovieCard key={movie.id} movie={movie} onOpen={onOpen} />
       ))}
-    </MovieRow>
+    </CurvedMovieCarousel>
   )
 
   return (
@@ -276,7 +262,7 @@ function FriendsRow({ onOpen, onNavigate, inList, tiers }) {
   const active = [...watching.values()]
 
   return (
-    <MovieRow
+    <CurvedMovieCarousel
       title="Recently Ranked by Friends"
       icon="people"
       status={status !== 'ready' || !loaded ? 'loading' : loaded.error ? 'error' : undefined}
@@ -315,8 +301,8 @@ function FriendsRow({ onOpen, onNavigate, inList, tiers }) {
       }
     >
       {loaded?.items.map(({ movie, friend }) => (
-        <MovieCard key={movie.id} movie={movie} onOpen={onOpen} caption={`${friend.username} ranked it`} ranked={inList.has(movie.id)} />
+        <GlassMovieCard key={movie.id} movie={movie} onOpen={onOpen} caption={`${friend.username} ranked it`} ranked={inList.has(movie.id)} />
       ))}
-    </MovieRow>
+    </CurvedMovieCarousel>
   )
 }
