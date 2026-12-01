@@ -37,6 +37,10 @@ async function showDetails(user, query, name = query) {
 const dune = (user) => showDetails(user, 'Dune: Part Two', 'Dune: Part Two')
 // The stat box with this label ("IMDb" is also a link, so match the label element).
 const stat = (dialog, label) => [...dialog.querySelectorAll('.gstat__label')].find((el) => el.textContent === label)?.closest('.gstat') ?? null
+// True once a tile has stopped loading (it is always there; while loading it shows a skeleton).
+const settled = (dialog, label) => { const tile = stat(dialog, label); return Boolean(tile) && !tile.hasAttribute('aria-busy') }
+const TILES = ['Your rank', 'Community', 'IMDb', 'Rotten Tomatoes']
+const tileLabels = (dialog) => [...dialog.querySelectorAll('.gstat__label')].map((el) => el.textContent)
 
 describe('a catalog movie', () => {
   it('shows its facts, tagline, overview and credits', async () => {
@@ -55,7 +59,7 @@ describe('a catalog movie', () => {
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toContain('8.4')
     expect(stat(dialog, 'IMDb').textContent).toContain(formatVotes(DUNE.ratings.imdb_votes))
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain('92%')
@@ -84,7 +88,7 @@ describe('your rank', () => {
 
     expect(stat(dialog, 'Your rank').textContent).toContain('Not ranked')
     expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
-    expect(stat(dialog, 'Your score')).toBeNull()
+    expect(stat(dialog, 'Your rank').textContent).not.toContain('Your score')
   })
 
   it('starts ranking from Rank it', async () => {
@@ -104,7 +108,7 @@ describe('your rank', () => {
 
     await waitFor(() => expect(stat(dialog, 'Your rank').textContent).toContain('#1'))
     expect(stat(dialog, 'Your rank').textContent).toContain('of 3')
-    expect(stat(dialog, 'Your score').textContent).toContain('At 10 movies')
+    expect(stat(dialog, 'Your rank').textContent).toContain('Your score at 10 movies')
     expect(within(dialog).getByText('Ranked #1')).toBeTruthy()
   })
 
@@ -113,7 +117,8 @@ describe('your rank', () => {
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(stat(dialog, 'Your score').textContent).toBe('Your score10.0'))
+    await waitFor(() => expect(stat(dialog, 'Your rank').textContent).toContain('Your score 10.0'))
+    expect(tileLabels(dialog)).toEqual(TILES)
   })
 
   it('marks a tie', async () => {
@@ -170,22 +175,33 @@ describe('community rank', () => {
     await waitFor(() => expect(stat(dialog, 'Community').textContent).toContain('#1 this week'))
   })
 
-  it('is left out when nobody has ranked the movie', async () => {
+  it('says "Not ranked yet" when nobody has ranked the movie', async () => {
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(backend.callsTo('rpc:get_leaderboard').length).toBeGreaterThan(1))
-    expect(stat(dialog, 'Community')).toBeNull()
+    await waitFor(() => expect(settled(dialog, 'Community')).toBe(true))
+    expect(stat(dialog, 'Community').textContent).toBe('CommunityNot ranked yet')
   })
 
-  it('is quietly left out if the leaderboard can\'t be loaded, and the rest still works', async () => {
+  it('shows a skeleton while the leaderboard loads', async () => {
+    const { user } = await open()
+    const gate = backend.hold('rpc:get_leaderboard')
+    const dialog = await dune(user)
+
+    expect(stat(dialog, 'Community').getAttribute('aria-busy')).toBe('true')
+    expect(stat(dialog, 'Community').querySelector('.gstat__skeleton')).not.toBeNull()
+    gate.release()
+    await waitFor(() => expect(settled(dialog, 'Community')).toBe(true))
+  })
+
+  it('says it couldn\'t load (not "Not ranked yet") if the leaderboard fails, and the rest still works', async () => {
     backend.seedList(bob, [DUNE.id])
     backend.failRpc('get_leaderboard', 'boom')
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(backend.callsTo('rpc:get_leaderboard').length).toBeGreaterThan(0))
-    expect(stat(dialog, 'Community')).toBeNull()
+    await waitFor(() => expect(settled(dialog, 'Community')).toBe(true))
+    expect(stat(dialog, 'Community').textContent).toBe("CommunityCouldn't load")
     expect(within(dialog).queryByRole('alert')).toBeNull()
     expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
   })
@@ -193,8 +209,8 @@ describe('community rank', () => {
   it('updates after you rank the movie yourself', async () => {
     const { user } = await open()
     const dialog = await dune(user)
-    await waitFor(() => expect(backend.callsTo('rpc:get_leaderboard').length).toBeGreaterThan(1))
-    expect(stat(dialog, 'Community')).toBeNull()
+    await waitFor(() => expect(settled(dialog, 'Community')).toBe(true))
+    expect(stat(dialog, 'Community').textContent).toContain('Not ranked yet')
 
     await user.click(within(dialog).getByRole('button', { name: 'Rank it' }))
     await user.click(await screen.findByRole('button', { name: /^Loved it/ }))
@@ -205,16 +221,18 @@ describe('community rank', () => {
 })
 
 describe('when you are logged out', () => {
-  it('shows only the outside scores, and "Log in to rank"', async () => {
+  it('keeps all four tiles: sign-in guidance for your rank, the public community score, outside scores', async () => {
     backend.seedList(bob, [DUNE.id])
     const { user } = await open({ as: null })
     const dialog = await dune(user)
 
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
+    expect(tileLabels(dialog)).toEqual(TILES)
     expect(stat(dialog, 'IMDb').textContent).toContain('8.4')
-    expect(stat(dialog, 'Your rank')).toBeNull()
-    expect(stat(dialog, 'Community')).toBeNull()
+    expect(stat(dialog, 'Your rank').textContent).toBe('Your rankLog in to rank')
+    await waitFor(() => expect(stat(dialog, 'Community').textContent).toContain('#1 this week'))
     expect(within(dialog).getByRole('button', { name: 'Log in to rank' })).toBeTruthy()
+    expect(within(dialog).getByRole('region', { name: 'Where to watch' })).toBeTruthy()
   })
 })
 
@@ -252,7 +270,7 @@ describe('a movie from live search', () => {
     expect(within(dialog).getByRole('link', { name: 'TMDB' }).getAttribute('href')).toBe('https://www.themoviedb.org/movie/940001')
     expect(within(dialog).queryByRole('link', { name: 'IMDb' })).toBeNull()
     // With no IMDb id there are no scores to find, and the panel says so once it knows.
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
   })
 
@@ -306,7 +324,7 @@ describe('outside scores for a movie from live search', () => {
     await waitFor(() => expect(backend.callsTo('fetched:GET /api/movies/ratings')).toHaveLength(count))
     await act(async () => {})
   }
-  const waitForScores = (dialog) => waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+  const waitForScores = (dialog) => waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
 
   it('shows IMDb and Rotten Tomatoes scores once they arrive', async () => {
     const { user } = await open()
@@ -340,7 +358,7 @@ describe('outside scores for a movie from live search', () => {
     const dialog = await showDetails(user, 'Scored Film')
 
     expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
-    expect(stat(dialog, 'IMDb')).toBeNull()
+    expect(settled(dialog, 'IMDb')).toBe(false)
     gate.release()
 
     await waitForScores(dialog)
@@ -361,7 +379,7 @@ describe('outside scores for a movie from live search', () => {
     const { user } = await open()
     const dialog = await showDetails(user, 'Scored Film')
 
-    await waitFor(() => expect(stat(dialog, 'Rotten Tomatoes')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'Rotten Tomatoes')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain('55%')
   })
@@ -371,7 +389,7 @@ describe('outside scores for a movie from live search', () => {
     const { user } = await open()
     const dialog = await showDetails(user, 'Scored Film')
 
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe('Rotten TomatoesNot available')
     expect(within(dialog).queryByRole('alert')).toBeNull()
@@ -382,41 +400,41 @@ describe('outside scores for a movie from live search', () => {
     const { user } = await open({ as: null })
     const dialog = await showDetails(user, 'Scored Film')
 
-    await waitFor(() => expect(stat(dialog, 'Rotten Tomatoes')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'Rotten Tomatoes')).toBe(true))
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain('Not available')
   })
 
-  it('says nothing about the scores until it knows: not while loading', async () => {
+  it('shows loading skeletons, not "Not available", until it knows', async () => {
     const gate = backend.hold('GET /api/movies/ratings')
     const { user } = await open()
     const dialog = await showDetails(user, 'Scored Film')
 
-    expect(stat(dialog, 'IMDb')).toBeNull()
-    expect(stat(dialog, 'Rotten Tomatoes')).toBeNull()
+    expect(stat(dialog, 'IMDb').querySelector('.gstat__skeleton')).not.toBeNull()
+    expect(stat(dialog, 'Rotten Tomatoes').querySelector('.gstat__skeleton')).not.toBeNull()
     expect(within(dialog).queryByText('Not available')).toBeNull()
     gate.release()
     await waitForScores(dialog)
   })
 
-  it('says nothing, rather than "Not available", when the daily OMDb budget is used up', async () => {
+  it('says "Unavailable now", rather than "Not available", when the daily OMDb budget is used up', async () => {
     backend.setOmdbUsage(900)
     const { user } = await open()
     const dialog = await showDetails(user, 'Scored Film')
 
     await waitForRatingsToFinish()
-    expect(stat(dialog, 'IMDb')).toBeNull()
-    expect(stat(dialog, 'Rotten Tomatoes')).toBeNull()
+    expect(stat(dialog, 'IMDb').textContent).toBe('IMDbUnavailable now')
+    expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe('Rotten TomatoesUnavailable now')
     expect(within(dialog).queryByRole('alert')).toBeNull()
   })
 
-  it('leaves the scores out, quietly, when they can\'t be loaded, and tries again next time', async () => {
+  it('says the scores couldn\'t load (distinct from "Not available") when they fail, and tries again next time', async () => {
     backend.failApi('GET /api/movies/ratings', { status: 502, body: { error: 'down' } }, { times: 1 })
     const { user } = await open()
     const dialog = await showDetails(user, 'Scored Film')
 
     await waitForRatingsToFinish()
-    expect(stat(dialog, 'IMDb')).toBeNull()
-    expect(stat(dialog, 'Rotten Tomatoes')).toBeNull()
+    expect(stat(dialog, 'IMDb').textContent).toBe("IMDbCouldn't load")
+    expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe("Rotten TomatoesCouldn't load")
     expect(within(dialog).queryByRole('alert')).toBeNull()
     expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
 
@@ -456,7 +474,7 @@ describe('outside scores for a movie from live search', () => {
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toContain('7.2')
     expect(stat(dialog, 'IMDb').textContent).not.toContain(String(DUNE.ratings.imdb))
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain('64%')
@@ -468,7 +486,7 @@ describe('outside scores for a movie from live search', () => {
     const { user } = await open()
     const dialog = await dune(user)
 
-    await waitFor(() => expect(stat(dialog, 'IMDb')).not.toBeNull())
+    await waitFor(() => expect(settled(dialog, 'IMDb')).toBe(true))
     expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe('Rotten TomatoesNot available')
   })
@@ -555,19 +573,129 @@ describe('where to watch', () => {
     expect(within(section).getByRole('link', { name: 'Apple TV, rent, opens TMDb' }).textContent).toBe('Apple TV')
   })
 
-  it('stays hidden when no service has the movie', async () => {
+  it('says so, with the attribution, when no service has the movie', async () => {
     const { user } = await open()
     const dialog = await dune(user)
-    await within(dialog).findByRole('button', { name: /Rank/ })
-    expect(within(dialog).queryByRole('region', { name: 'Where to watch' })).toBeNull()
+    const section = within(dialog).getByRole('region', { name: 'Where to watch' })
+    expect(await within(section).findByText('Not streaming, for rent or for sale in the US right now.')).toBeTruthy()
+    expect(within(section).getByText('Options and prices by JustWatch, via TMDb.')).toBeTruthy()
   })
 
-  it('stays hidden when the lookup fails, and the panel still works', async () => {
+  it('says it is checking while the lookup runs', async () => {
+    const gate = backend.hold('GET /api/movies/providers')
+    const { user } = await open()
+    const dialog = await dune(user)
+    const section = within(dialog).getByRole('region', { name: 'Where to watch' })
+    expect(within(section).getByText(/Checking streaming/).getAttribute('aria-busy')).toBe('true')
+    gate.release()
+    expect(await within(section).findByText(/Not streaming/)).toBeTruthy()
+  })
+
+  it('stays visible with a retry when the lookup fails, and the panel still works', async () => {
+    backend.setWatchProviders(DUNE.tmdb_id, US)
     backend.tmdb.failing.add(DUNE.tmdb_id)
     const { user } = await open()
     const dialog = await dune(user)
-    await within(dialog).findByRole('button', { name: /Rank/ })
-    expect(within(dialog).queryByRole('region', { name: 'Where to watch' })).toBeNull()
+    const section = within(dialog).getByRole('region', { name: 'Where to watch' })
+    expect(await within(section).findByText(/Couldn't load where to watch/)).toBeTruthy()
     expect(within(dialog).getByText(DUNE.overview)).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
+
+    backend.tmdb.failing.delete(DUNE.tmdb_id)
+    await user.click(within(section).getByRole('button', { name: 'Try again' }))
+    expect(await within(section).findByRole('link', { name: 'Netflix, stream, opens TMDb' })).toBeTruthy()
+  })
+})
+
+// The shared details regression gate: the same four tiles and the Where to
+// watch section for every movie, whichever page opened it, in every state.
+describe('regression gate: every movie, every entry point', () => {
+  const tileTexts = (dialog) => TILES.map((label) => stat(dialog, label)?.textContent ?? null)
+  const allSettled = (dialog) => waitFor(() => expect(TILES.every((label) => settled(dialog, label))).toBe(true))
+
+  it('keeps the four tiles and Where to watch for a movie with almost nothing known about it', async () => {
+    backend.addTmdbMovie({ id: 940010, title: 'Sparse Film', year: 2001, genres: [], overview: '', runtime: null, director: null, cast: [] })
+    const { user } = await open()
+    const dialog = await showDetails(user, 'Sparse Film')
+
+    await allSettled(dialog)
+    expect(tileLabels(dialog)).toEqual(TILES)
+    expect(tileTexts(dialog)).toEqual(['Your rankNot ranked', 'CommunityNot ranked yet', 'IMDbNot available', 'Rotten TomatoesNot available'])
+    expect(within(dialog).getByRole('region', { name: 'Where to watch' })).toBeTruthy()
+    expect(within(dialog).getByRole('heading', { name: 'Sparse Film' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Rank it' })).toBeTruthy()
+    expect(within(dialog).getByRole('button', { name: 'Save to watchlist' })).toBeTruthy()
+    expect(within(dialog).getByRole('link', { name: 'TMDB' })).toBeTruthy()
+  })
+
+  it('says "Not available" (not an error) when TMDb doesn\'t know the movie id', async () => {
+    backend.addTmdbMovie({ id: 940011, title: 'Ghost Film', year: 2001 })
+    const { user } = await open()
+    // Search finds it, then TMDb forgets it: the details and scores lookups get a 404.
+    const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+    await user.type(box, 'Ghost Film')
+    const option = await screen.findByRole('option', { name: /Ghost Film/ })
+    backend.tmdb.movies = backend.tmdb.movies.filter((m) => m.id !== 940011)
+    await user.click(option)
+    const dialog = await screen.findByRole('dialog', { name: 'Ghost Film' })
+
+    await allSettled(dialog)
+    expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
+    expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe('Rotten TomatoesNot available')
+    expect(within(dialog).getByRole('region', { name: 'Where to watch' })).toBeTruthy()
+  })
+
+  it('keeps every tile and Where to watch when TMDb and OMDb are both down', async () => {
+    backend.tmdbDown()
+    backend.omdb.down = true
+    const { user } = await open()
+    const dialog = await dune(user)
+
+    await allSettled(dialog)
+    expect(tileTexts(dialog)).toEqual(['Your rankNot ranked', 'CommunityNot ranked yet', "IMDbCouldn't load", "Rotten TomatoesCouldn't load"])
+    const section = within(dialog).getByRole('region', { name: 'Where to watch' })
+    expect(await within(section).findByText(/Couldn't load where to watch/)).toBeTruthy()
+    // Everything the catalog already knows still shows.
+    expect(within(dialog).getByText(DUNE.overview)).toBeTruthy()
+    expect(within(dialog).getByText('Denis Villeneuve')).toBeTruthy()
+    expect(within(dialog).getByRole('link', { name: 'IMDb' })).toBeTruthy()
+  })
+
+  it('shows the same movie the same way from search, the Home rows and the leaderboard', async () => {
+    backend.addTmdbMovie({ id: 990020, title: 'Everywhere Film', year: 2021, imdb_id: 'tt9900020', trending: true, saved: true })
+    backend.addOmdbScores('tt9900020', { imdb: 7.7, votes: 4200, rt: 81 })
+    backend.setWatchProviders(990020, { link: 'https://www.themoviedb.org/movie/990020/watch', flatrate: [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.jpg', display_priority: 1 }] })
+    backend.seedList(bob, [990020])
+    backend.seedList(alice, [990020, ...ids(1)])
+    const { user } = await open()
+
+    const seen = []
+    const readDialog = async (dialog) => {
+      await allSettled(dialog)
+      await within(dialog).findByRole('link', { name: 'Netflix, stream, opens TMDb' })
+      seen.push(tileTexts(dialog))
+      await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Everywhere Film' })).toBeNull())
+    }
+
+    await readDialog(await showDetails(user, 'Everywhere Film'))
+
+    const trending = document.querySelector('section.row-section[aria-label="Trending Now"]')
+    await user.click(await within(trending).findByRole('button', { name: 'Everywhere Film (2021)' }))
+    await readDialog(await screen.findByRole('dialog', { name: 'Everywhere Film' }))
+
+    const top = document.querySelector('section.row-section[aria-label="Top Ranked by the Community"]')
+    await user.click(await within(top).findByRole('button', { name: 'Everywhere Film (2021)' }))
+    await readDialog(await screen.findByRole('dialog', { name: 'Everywhere Film' }))
+
+    expect(seen).toHaveLength(3)
+    expect(seen[0][0]).toContain('#1')
+    expect(seen[0][1]).toContain('this week')
+    expect(seen[0][2]).toContain('7.7')
+    expect(seen[0][3]).toContain('81%')
+    expect(seen[1]).toEqual(seen[0])
+    expect(seen[2]).toEqual(seen[0])
+    // One shared movie object (tmdb_id normalised to one id), so the scores are asked for once.
+    expect(backend.callsTo('fetch:GET /api/movies/ratings')).toHaveLength(1)
   })
 })
