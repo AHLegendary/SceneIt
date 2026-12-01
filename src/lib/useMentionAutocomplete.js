@@ -121,8 +121,12 @@ export function useMentionAutocomplete({ enabled, value, onChange, inputRef }) {
       e.preventDefault()
       setActive((highlighted - 1 + items.length) % items.length)
     } else if ((e.key === 'Enter' || e.key === 'Tab') && items.length) {
+      // The list may still show the last (debounced) query; pick from what's typed now.
+      const live = matchFriends(friends, token.query)
+      const choice = query === token.query ? items[highlighted] : live[0]
+      if (!choice) return
       e.preventDefault()
-      pick(items[highlighted])
+      pick(choice)
     } else if (e.key === 'Escape') {
       // Close the list only; don't let the dialog around it close too.
       e.preventDefault()

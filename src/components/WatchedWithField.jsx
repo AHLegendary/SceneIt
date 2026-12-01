@@ -65,8 +65,11 @@ export default function WatchedWithField({ value, onChange, disabled = false, er
       e.preventDefault()
       setActive((highlighted - 1 + items.length) % items.length)
     } else if ((e.key === 'Enter' || (e.key === 'Tab' && text)) && items.length) {
+      // The list may still show the last (debounced) query; pick from what's typed now.
+      const typed = text.replace(/^@/, '').trim()
+      const choice = typed === query ? items[highlighted] : matchFriends(friends, typed, value.map((t) => t.id))[0]
       e.preventDefault()
-      add(items[highlighted])
+      if (choice) add(choice)
     } else if (e.key === 'Enter') {
       e.preventDefault() // never submits anything
     } else if (e.key === 'Escape') {

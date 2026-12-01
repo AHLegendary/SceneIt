@@ -33,7 +33,8 @@ describe('friend tagging SQL matches the app', () => {
 
   it('creates mention notifications after the comment ones (trigger name order)', () => {
     // Postgres fires AFTER triggers on a table in name order.
-    expect('review_comments_notify' < 'review_comments_sync_mentions').toBe(true)
+    const names = ['review_comments_sync_mentions', 'review_comments_notify']
+    expect([...names].sort()).toEqual(['review_comments_notify', 'review_comments_sync_mentions'])
     expect(sql).toContain('create trigger review_comments_sync_mentions')
   })
 })
