@@ -142,6 +142,8 @@
   height: 12px;
   padding: 0;
 }
+/* Movie Blend's pending-invite count: a round cyan bubble (blend-nav-badge.png). */
+.badge--count { min-width: 24px; height: 24px; padding: 0 6px; font-size: 13px; color: #04121d; }
 
 /* ------------------------------------------------------------------ notification bell */
 .notif { position: relative; }
