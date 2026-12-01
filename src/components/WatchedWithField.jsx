@@ -8,6 +8,8 @@ import { MAX_TAGS, matchFriends } from '../lib/mentions.js'
 // people picked so far (each with a remove button), then a small input that
 // suggests your friends as you type. Controlled: `value` is [{ id, username }].
 //
+// The list opens when you type, click the input or press the down arrow (not
+// just on focus, so tabbing through doesn't cover the buttons below).
 // Keyboard: type to filter, arrows move, Enter or Tab picks, Escape closes the
 // list, Backspace in an empty input removes the last person.
 export default function WatchedWithField({ value, onChange, disabled = false, error = null }) {
@@ -81,7 +83,13 @@ export default function WatchedWithField({ value, onChange, disabled = false, er
         Watched with
         <span className="withfield__opt">optional</span>
       </label>
-      <div className={`withfield__box${error ? ' is-invalid' : ''}${disabled ? ' is-disabled' : ''}`} onClick={() => inputRef.current?.focus()}>
+      <div
+        className={`withfield__box${error ? ' is-invalid' : ''}${disabled ? ' is-disabled' : ''}`}
+        onClick={() => {
+          inputRef.current?.focus()
+          setOpen(true)
+        }}
+      >
         {value.map((tag) => (
           <span key={tag.id} className="withfield__chip">
             @{tag.username}
@@ -121,7 +129,7 @@ export default function WatchedWithField({ value, onChange, disabled = false, er
             setOpen(true)
             setActive(0)
           }}
-          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
         />
