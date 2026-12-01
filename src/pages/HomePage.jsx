@@ -4,6 +4,7 @@ import CinematicBackdrop from '../features/home/CinematicBackdrop.jsx'
 import CurvedHero from '../features/home/CurvedHero.jsx'
 import CurvedMovieCarousel from '../features/home/CurvedMovieCarousel.jsx'
 import GlassMovieCard from '../features/home/GlassMovieCard.jsx'
+import UpcomingRail from '../features/upcoming/UpcomingRail.jsx'
 import '../features/home/cinematicHome.css'
 import { topGenre } from '../features/profile/topGenre.js'
 import { favoritesOf, mergeTmdbRecs, RECS_UNLOCK } from '../features/recommendations/recommend.js'
@@ -16,10 +17,10 @@ import { useMyTiers } from '../lib/useMyList.js'
 
 // Homepage: a welcome over a little theater beside a curved glass screen with
 // the #1 trending movie, then curved rows of glass cards. Public rows (Trending, Top Ranked,
-// Most Watched) show for everyone; personalized rows (recommendations,
+// Upcoming Releases, Most Watched) show for everyone; personalized rows (recommendations,
 // Recently Ranked by Friends) only once the user is logged in and only from
 // their real data.
-export default function HomePage({ account, onOpen, onRank, onNavigate }) {
+export default function HomePage({ account, onOpen, onRank, onNavigate, onBookmarkSignIn }) {
   const signedIn = account.status === 'ready'
   const tiers = useMyTiers()
   const inList = useMemo(() => new Set(tiers.flat().map((m) => m.id)), [tiers])
@@ -66,6 +67,9 @@ export default function HomePage({ account, onOpen, onRank, onNavigate }) {
           tiers={tiers}
           required
         />
+        {/* Movies not out yet, with bookmarks. After the Trending / Top Ranked
+            area; the rows around it keep their order. */}
+        <UpcomingRail signedIn={signedIn} onOpen={onOpen} onSignIn={onBookmarkSignIn} />
         {signedIn && <FriendsRow onOpen={onOpen} onNavigate={onNavigate} inList={inList} tiers={tiers} />}
         <CommunityRow
           key="watched"

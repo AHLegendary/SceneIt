@@ -2,9 +2,16 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { SearchField } from '../components/CommunitySearch.jsx'
 import Icon from '../components/Icon.jsx'
 import Segmented from '../components/Segmented.jsx'
+import BookmarkButton from '../features/upcoming/BookmarkButton.jsx'
+import { CalendarIcon } from '../features/upcoming/BookmarkIcon.jsx'
+import '../features/upcoming/upcoming.css'
 import { fetchLeaderboard } from '../lib/leaderboard.js'
 import { imageUrl, posterUrl } from '../lib/localStore.js'
+import { formatReleaseDate } from '../lib/releaseDates.js'
+import { fetchPopularUpcoming, POPULAR_UPCOMING_MAX } from '../lib/upcoming.js'
 import { useMyTiers } from '../lib/useMyList.js'
+import { useMyWatchlist } from '../lib/useWatchlist.js'
+import { getWatchlist } from '../lib/watchlist.js'
 
 const PERIOD_OPTIONS = [
   { id: 'all', label: 'All Time' },
@@ -14,6 +21,7 @@ const PERIOD_OPTIONS = [
 const CATEGORY_OPTIONS = [
   { id: 'highest', label: 'Highest Ranked', icon: 'crown' },
   { id: 'watched', label: 'Most Watched', icon: 'bars' },
+  { id: 'upcoming', label: 'Popular Upcoming', icon: 'calendar' },
 ]
 
 // The board holds this many movies (the database's maximum); search and the
@@ -21,6 +29,16 @@ const CATEGORY_OPTIONS = [
 const BOARD_SIZE = 100
 // Rows shown below the podium before "Show more".
 const LIST_STEP = 10
+// Popular Upcoming starts with the top ten (3 on the podium + 7), then ten
+// more per "Show more", up to its 50.
+const UPCOMING_FIRST = 7
+const UPCOMING_STEP = 10
+
+const SUBTITLE = {
+  ranked: 'The highest-ranked movies on SceneIt, based on community rankings.',
+  upcoming: 'The most anticipated upcoming movies on SceneIt, ranked by bookmarks.',
+}
+const UPCOMING_EMPTY = 'No upcoming movies have been bookmarked yet. Bookmark one from Upcoming Releases on Home to put it on the board.'
 
 const EMPTY_TEXT = {
   all: "No one's ranked anything yet. Rank a few movies to get it started.",
@@ -45,7 +63,13 @@ function runtimeText(minutes) {
 // on the current board and keeps its real rank (#27 stays #27).
 // Reloads when the filters change, and when the signed-in user's list changes
 // so their own rankings show up right away.
-export default function LeaderboardPage({ onOpen }) {
+//
+// Popular Upcoming is the third sort: movies not out yet, ranked by how many
+// people bookmarked them (get_popular_upcoming, top 50). Same podium and
+// list; no time or genre filter; each movie shows its bookmark total and
+// release date, and a bookmark of your own. It reloads once a bookmark you
+// change has been saved, and shows your change straight away meanwhile.
+export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSignIn }) {
   const [period, setPeriod] = useState('all')
   const [category, setCategory] = useState('highest')
   const [genre, setGenre] = useState('')
@@ -60,20 +84,29 @@ export default function LeaderboardPage({ onOpen }) {
   // Genres to offer: from the whole board for this period and sort (so they
   // stay listed while one of them is picked).
   const [genres, setGenres] = useState([])
-  const key = `${period}-${category}-${genre}`
+  const upcoming = category === 'upcoming'
+  const key = upcoming ? 'upcoming' : `${period}-${category}-${genre}`
+  const watchlist = useMyWatchlist()
+  // Reload Popular Upcoming when a bookmark change has reached the database.
+  const savedVersion = upcoming ? watchlist.version ?? 0 : 0
 
   useEffect(() => {
     let current = true // ignore answers that arrive after the filters changed
-    fetchLeaderboard(period, category, BOARD_SIZE, genre || null).then(
-      (rows) => current && setResult({ key, rows, error: null }),
-      (error) => current && setResult({ key, rows: [], error: error.message }),
+    // Which movies were bookmarked when this board was asked for, to show a
+    // change made since then before the board reloads.
+    const savedThen = new Set(getWatchlist().movies.map((m) => m.id))
+    const request = upcoming ? fetchPopularUpcoming(POPULAR_UPCOMING_MAX) : fetchLeaderboard(period, category, BOARD_SIZE, genre || null)
+    request.then(
+      (rows) => current && setResult({ key, rows, error: null, savedThen }),
+      (error) => current && setResult({ key, rows: [], error: error.message, savedThen }),
     )
     return () => {
       current = false
     }
-  }, [period, category, genre, key, myTiers, attempt])
+  }, [period, category, genre, key, upcoming, myTiers, attempt, savedVersion])
 
   useEffect(() => {
+    if (upcoming) return undefined
     let current = true
     fetchLeaderboard(period, category, BOARD_SIZE).then(
       (rows) => {
@@ -86,19 +119,45 @@ export default function LeaderboardPage({ onOpen }) {
     return () => {
       current = false
     }
-  }, [period, category, myTiers])
+  }, [period, category, upcoming, myTiers])
 
   const loaded = result?.key === key ? result : null
   // A new board starts with the first rows again.
-  const shown = more.key === key ? more.n : LIST_STEP
+  const firstStep = upcoming ? UPCOMING_FIRST : LIST_STEP
+  const step = upcoming ? UPCOMING_STEP : LIST_STEP
+  const shown = more.key === key ? more.n : firstStep
   const rows = useMemo(() => loaded?.rows ?? [], [loaded])
   const search = fold(typed.trim())
   const matches = useMemo(() => (search ? rows.filter((movie) => fold(movie.title).includes(search)) : null), [rows, search])
 
   const genreChoices = genre && !genres.includes(genre) ? [...genres, genre].sort() : genres
-  const valueOf = (movie) => (category === 'watched'
-    ? { text: movie.rankers.toLocaleString(), unit: movie.rankers === 1 ? 'ranker' : 'rankers' }
-    : { text: movie.score.toFixed(1), unit: null })
+  const savedNow = useMemo(() => new Set(watchlist.movies.map((m) => m.id)), [watchlist.movies])
+  // Your own bookmark counts at once; the reload then confirms the total.
+  const bookmarksOf = (movie) => {
+    if (!signedIn || !loaded?.savedThen) return movie.bookmarks
+    return Math.max(0, movie.bookmarks + (savedNow.has(movie.id) ? 1 : 0) - (loaded.savedThen.has(movie.id) ? 1 : 0))
+  }
+  const valueOf = (movie) => {
+    if (upcoming) {
+      const n = bookmarksOf(movie)
+      return { text: n.toLocaleString(), unit: n === 1 ? 'bookmark' : 'bookmarks' }
+    }
+    return category === 'watched'
+      ? { text: movie.rankers.toLocaleString(), unit: movie.rankers === 1 ? 'ranker' : 'rankers' }
+      : { text: movie.score.toFixed(1), unit: null }
+  }
+  const upcomingRow = upcoming
+    ? {
+        metaOf: (movie) => (
+          <>
+            <CalendarIcon size={16} />
+            <span>Releases {formatReleaseDate(movie.release_date)}</span>
+            {movie.genres?.length > 0 && <span>· {movie.genres.slice(0, 2).join(' · ')}</span>}
+          </>
+        ),
+        actionOf: (movie) => <BookmarkButton movie={movie} signedIn={signedIn} onSignIn={onBookmarkSignIn} className="up-bm--row" />,
+      }
+    : {}
 
   let content
   if (!loaded) {
@@ -113,7 +172,11 @@ export default function LeaderboardPage({ onOpen }) {
       </div>
     )
   } else if (rows.length === 0) {
-    content = (
+    content = upcoming ? (
+      <div className="cm-empty" role="status">
+        <p>{UPCOMING_EMPTY}</p>
+      </div>
+    ) : (
       <div className="cm-empty" role="status">
         <p>{genre ? `No ${genre} movies on this leaderboard yet.` : EMPTY_TEXT[period]}</p>
         {genre && <button type="button" className="cm-linkbtn" onClick={() => setGenre('')}>Show all genres</button>}
@@ -126,16 +189,21 @@ export default function LeaderboardPage({ onOpen }) {
         <button type="button" className="cm-linkbtn" onClick={() => setTyped('')}>Clear search</button>
       </div>
     ) : (
-      <RankList rows={matches} valueOf={valueOf} onOpen={onOpen} label={`Leaderboard movies matching ${typed.trim()}`} />
+      <RankList rows={matches} valueOf={valueOf} onOpen={onOpen} label={`Leaderboard movies matching ${typed.trim()}`} {...upcomingRow} />
     )
   } else {
     const rest = rows.slice(3)
     content = (
       <>
         <Podium rows={rows.slice(0, 3)} valueOf={valueOf} onOpen={onOpen} />
-        {rest.length > 0 && <RankList rows={rest.slice(0, shown)} valueOf={valueOf} onOpen={onOpen} label="More ranked movies" />}
+        {rest.length > 0 && <RankList rows={rest.slice(0, shown)} valueOf={valueOf} onOpen={onOpen} label={upcoming ? 'More upcoming movies' : 'More ranked movies'} {...upcomingRow} />}
+        {upcoming && (
+          <p className="cm-muted cm-board__note up-board__count" role="status">
+            Showing 1–{Math.min(rows.length, 3 + shown)} of {rows.length}
+          </p>
+        )}
         {rest.length > shown && (
-          <button type="button" className="cm-more" onClick={() => setMore({ key, n: shown + LIST_STEP })}>
+          <button type="button" className="cm-more" onClick={() => setMore({ key, n: shown + step })}>
             Show more
           </button>
         )}
@@ -147,7 +215,7 @@ export default function LeaderboardPage({ onOpen }) {
     <section className="page cm-page cm-board">
       <header className="cm-head cm-head--center">
         <h1 className="cm-title"><Icon name="cup" size={42} strokeWidth={1.9} />Movie Leaderboard</h1>
-        <p className="cm-sub">The highest-ranked movies on SceneIt, based on community rankings.</p>
+        <p className="cm-sub">{upcoming ? SUBTITLE.upcoming : SUBTITLE.ranked}</p>
       </header>
 
       <SearchField
@@ -159,11 +227,16 @@ export default function LeaderboardPage({ onOpen }) {
         label="Search this leaderboard for a movie"
       />
 
-      <div className="cm-toolbar cm-toolbar--board">
+      <div className={`cm-toolbar cm-toolbar--board${upcoming ? ' cm-toolbar--upcoming' : ''}`}>
         <IconSegmented label="Sort by" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
-        <span className="cm-toolbar__divider" aria-hidden="true" />
-        <Segmented label="Time period" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
-        <GenreSelect value={genre} options={genreChoices} onChange={setGenre} />
+        {/* Popular Upcoming has no time or genre filter. */}
+        {!upcoming && (
+          <>
+            <span className="cm-toolbar__divider" aria-hidden="true" />
+            <Segmented label="Time period" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+            <GenreSelect value={genre} options={genreChoices} onChange={setGenre} />
+          </>
+        )}
       </div>
 
       {matches && rows.length > 0 && (
@@ -263,26 +336,33 @@ function PosterFill({ movie, wide = false }) {
 }
 
 // Ranked rows: rank, picture, title, genres and runtime, the value.
-function RankList({ rows, valueOf, onOpen, label }) {
+// Popular Upcoming passes metaOf (release date line) and actionOf (a bookmark
+// beside the row's button, never inside it).
+function RankList({ rows, valueOf, onOpen, label, metaOf, actionOf }) {
   return (
     <ol className="cm-list" aria-label={label}>
       {rows.map((movie) => {
         const value = valueOf(movie)
         const meta = [(movie.genres ?? []).slice(0, 2).join(' · '), runtimeText(movie.runtime)].filter(Boolean)
         return (
-          <li key={movie.id} className="cm-row">
+          <li key={movie.id} className={`cm-row${actionOf ? ' cm-row--action' : ''}`}>
             <button type="button" className="cm-row__btn" onClick={() => onOpen(movie.id)}>
               <span className="cm-row__rank" aria-label={`Rank ${movie.rank}`}>{movie.rank}</span>
               <span className="cm-row__thumb"><PosterFill movie={movie} wide /></span>
               <span className="cm-row__info">
                 <span className="cm-row__title">{movie.title}</span>
-                {meta.length > 0 && <span className="cm-row__meta">{meta.join(' · ')}</span>}
+                {metaOf ? (
+                  <span className="cm-row__meta up-row__meta">{metaOf(movie)}</span>
+                ) : (
+                  meta.length > 0 && <span className="cm-row__meta">{meta.join(' · ')}</span>
+                )}
               </span>
               <span className="cm-score cm-row__score">
                 {value.text}
                 {value.unit && <small> {value.unit}</small>}
               </span>
             </button>
+            {actionOf?.(movie)}
           </li>
         )
       })}
