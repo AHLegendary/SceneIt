@@ -278,3 +278,18 @@ describe('during a head-to-head comparison', () => {
     expect(document.querySelector('.ch-play')).toBeNull()
   })
 })
+
+describe('player notes', () => {
+  it('drops the playback note once the embed has failed', async () => {
+    const { user } = await open()
+    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
+    const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
+    expect(within(dialog).getByText(/Starts muted|Press play/)).toBeTruthy()
+    const frame = dialog.querySelector('iframe')
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: frame.contentWindow, data: JSON.stringify({ event: 'onError', info: 100 }) }))
+    })
+    await within(dialog).findByRole('alert')
+    expect(within(dialog).queryByText(/Starts muted|Press play/)).toBeNull()
+  })
+})

@@ -192,7 +192,7 @@ function TrailerOverlay({ movie, trailer, anchor, returnFocus, onClose }) {
         </div>
         <footer className="trailer__foot">
           <span className="trailer__note">
-            {autoplay ? (
+            {error !== null ? null : autoplay ? (
               <>
                 <svg className="trailer__note-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6" />
