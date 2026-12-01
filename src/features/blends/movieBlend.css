@@ -324,7 +324,8 @@
 }
 /* the link's hit area covers the whole card; the compatibility "i" sits above */
 .mb-card__open::before { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
-.mb-card .mb-compat__info, .mb-card .mb-compat__pop, .mb-card .frow__link { position: relative; z-index: 2; }
+.mb-card .mb-compat__info { position: relative; z-index: 2; }
+.mb-card .mb-compat__pop { z-index: 6; }
 .mb-card:has(.mb-card__open:hover) { border-color: rgb(150 225 255 / 0.95); }
 .mb-card:has(.mb-card__open:focus-visible) { outline: 2px solid #e8fbff; outline-offset: 3px; }
 .mb-card__open:focus-visible { outline: none; }
@@ -726,7 +727,7 @@
     row-gap: 12px;
     padding: 14px 18px 14px 14px;
   }
-  .mb-card__cover { grid-area: cover; height: 100%; min-height: 150px; }
+  .mb-card__cover { grid-area: cover; align-self: start; height: auto; aspect-ratio: 16 / 9; }
   .mb-card__meta { grid-area: meta; }
   .mb-card__compat { grid-area: compat; padding-left: 18px; }
   .mb-card__previews { grid-area: previews; padding-left: 12px; }
@@ -806,3 +807,7 @@
   .mb-thumb--loading, .mb-compat__bar--loading { animation: none; }
   .mb-btn, .mb-poster__frame { transition: none; }
 }
+
+/* An open compatibility explanation sits above the rows and cards after it. */
+.mb-hero { z-index: 5; }
+.mb-card:has(.mb-compat__pop) { z-index: 5; }
