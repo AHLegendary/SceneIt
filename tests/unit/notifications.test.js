@@ -288,3 +288,19 @@ describe('after login', () => {
     })
   })
 })
+
+describe('friend tagging links (notificationHref)', () => {
+  it('a mention goes to the review, or to the comment it is in', async () => {
+    const { notificationHref } = await import('../../src/lib/notifications.js')
+    expect(notificationHref('mention', { reviewAuthorUsername: 'sam', reviewId: 'r1', commentId: null })).toBe('#/u/sam/review/r1')
+    expect(notificationHref('mention', { reviewAuthorUsername: 'sam', reviewId: 'r1', commentId: 'c1' })).toBe('#/u/sam/review/r1/c/c1')
+    expect(notificationHref('mention', { reviewAuthorUsername: null, reviewId: 'r1' })).toBeNull()
+  })
+
+  it('watched with goes to their review, or their profile when they wrote none', async () => {
+    const { notificationHref } = await import('../../src/lib/notifications.js')
+    expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: 'r1' })).toBe('#/u/sam/review/r1')
+    expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: null })).toBe('#/u/sam')
+    expect(notificationHref('watched_with', { reviewAuthorUsername: null, reviewId: null })).toBeNull()
+  })
+})

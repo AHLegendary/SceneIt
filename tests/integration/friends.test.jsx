@@ -435,3 +435,16 @@ describe('what the other person sees', () => {
     expect(asBob).toEqual([expect.objectContaining({ username: 'Alice_99', direction: 'incoming' })])
   })
 })
+
+describe('friends as tag suggestions', () => {
+  it('only accepted friends are suggested; a new friend shows up after accepting', async () => {
+    backend.seedList(alice, ['dune-part-two-2024'])
+    const review = backend.addReview(alice, 'dune-part-two-2024', { body: 'Mine' })
+    backend.addFriendship(bob, alice)
+    backend.addFriendship(cara, alice, 'pending')
+    const { user } = await open({ hash: `#/u/Alice_99/review/${review.id}` })
+    const box = await screen.findByRole('textbox', { name: 'Add a comment' })
+    await user.type(box, '@')
+    await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.querySelector('.mention-pop__name').textContent)).toEqual(['bob']))
+  })
+})

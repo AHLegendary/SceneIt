@@ -624,3 +624,27 @@ describe('rate limits', () => {
     expect(backend.reports).toEqual([])
   })
 })
+
+describe('friend tagging on the discussion page', () => {
+  it('links mentions in the review and comments; your own mention goes to your profile', async () => {
+    backend.addFriendship(bob, alice)
+    backend.addFriendship(bob, cara)
+    const review = backend.addReview(bob, DUNE.id, { body: 'With @cara and @Alice_99' })
+    backend.addComment(bob, review, { body: 'thanks @cara' })
+    await openReview(review)
+    const links = await screen.findAllByRole('link', { name: '@cara' })
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['#/u/cara', '#/u/cara'])
+    expect(screen.getByRole('link', { name: '@Alice_99' }).getAttribute('href')).toBe('#/profile')
+  })
+
+  it('a hidden comment\'s mentions are not shown to others', async () => {
+    backend.addFriendship(cara, alice)
+    const review = backend.addReview(bob, DUNE.id, { body: 'Hi' })
+    const hidden = backend.addComment(cara, review, { body: 'psst @Alice_99' })
+    hidden.hidden_at = new Date().toISOString()
+    await openReview(review, { as: alice })
+    await screen.findByText('This comment was removed by a moderator.')
+    expect(backend.getMentions(alice.id, [], [hidden.id])).toEqual([])
+    expect(screen.queryByRole('link', { name: '@Alice_99' })).toBeNull()
+  })
+})

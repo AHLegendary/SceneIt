@@ -540,3 +540,25 @@ describe('hearts on comments and replies', () => {
     expect(screen.getByRole('button', { name: /^Unlike comment by cara/ }).textContent).toBe('1')
   })
 })
+
+describe('friend tagging in the feed', () => {
+  it('draws tagged friends as links and leaves other @words as text', async () => {
+    backend.addFriendship(bob, cara)
+    review(bob, A, 'Saw it with @cara and @nobody')
+    await open()
+    const link = await screen.findByRole('link', { name: '@cara' })
+    expect(link.getAttribute('href')).toBe('#/u/cara')
+    expect(bodies()).toEqual(['Saw it with @cara and @nobody'])
+    expect(screen.queryByRole('link', { name: '@nobody' })).toBeNull()
+  })
+
+  it('loads the links of a whole page in one request', async () => {
+    backend.addFriendship(bob, cara)
+    review(bob, A, 'one @cara')
+    review(cara, B, 'two @bob')
+    review(bob, C, 'no tags')
+    await open()
+    await screen.findByRole('link', { name: '@bob' })
+    expect(backend.callsTo('rpc:get_mentions')).toHaveLength(1)
+  })
+})
