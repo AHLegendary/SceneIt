@@ -133,7 +133,7 @@ export class FakeBackend {
     this.clockBase = Date.now()
     this.closed = false // set after a test ends: late requests never answer
 
-    this.tmdb = { movies: [], people: [], trending: [], recommendations: new Map(), providers: new Map(), down: false, failing: new Set() }
+    this.tmdb = { movies: [], people: [], trending: [], upcoming: [], recommendations: new Map(), providers: new Map(), down: false, failing: new Set() }
     // OMDb: payloads by IMDb id, plus switches for a dead service and a used-up daily limit.
     this.omdb = { ratings: new Map(), down: false, limitReached: false }
     this.seedCatalogMovies()
@@ -196,11 +196,13 @@ export class FakeBackend {
 
   // A movie that isn't in the catalog (what live search finds). Adds it to the
   // fake TMDb (search, details) and, with { saved: true }, to the movies table.
-  addTmdbMovie({ id, title, year = 2020, genres = ['Drama'], overview = `${title} overview.`, runtime = 100, director = 'Jane Director', cast = ['Actor One', 'Actor Two'], saved = false, trending = false, poster_path = `/p${id}.jpg`, vote_average = 7.5, vote_count = 5000, imdb_id = null } = {}) {
+  // release_date: TMDb's primary release date (default June 1 of `year`).
+  // upcoming: also listed by TMDb's /movie/upcoming (in the order added).
+  addTmdbMovie({ id, title, year = 2020, release_date = `${year}-06-01`, genres = ['Drama'], overview = `${title} overview.`, runtime = 100, director = 'Jane Director', cast = ['Actor One', 'Actor Two'], saved = false, trending = false, upcoming = false, poster_path = `/p${id}.jpg`, vote_average = 7.5, vote_count = 5000, imdb_id = null } = {}) {
     const raw = {
       id,
       title,
-      release_date: `${year}-06-01`,
+      release_date,
       poster_path,
       backdrop_path: `/b${id}.jpg`,
       genre_ids: [],
@@ -219,7 +221,8 @@ export class FakeBackend {
     }
     this.tmdb.movies.push(raw)
     if (trending) this.tmdb.trending.push(raw)
-    if (saved) this.movies.push({ tmdb_id: id, title, year, poster_path, genres, overview })
+    if (upcoming) this.tmdb.upcoming.push(raw)
+    if (saved) this.movies.push({ tmdb_id: id, title, year, poster_path, genres, overview, release_date: release_date || null })
     return raw
   }
 
@@ -493,6 +496,9 @@ export class FakeBackend {
     if (!this.movies.some((m) => m.tmdb_id === movieId)) {
       throw pgError('insert or update on table "rankings" violates foreign key constraint "rankings_movie_id_fkey"', '23503')
     }
+    // The rankings_require_released trigger (20261202031000).
+    const release = this.movies.find((m) => m.tmdb_id === movieId)?.release_date
+    if (release && release > this.todayUtc()) throw pgError("This movie isn't out yet. You can rank it after it's released.", '23514')
 
     const mine = () => this.rankings.filter((r) => r.user_id === uid)
     let firstRanked = null
@@ -1192,6 +1198,33 @@ export class FakeBackend {
     return rows.slice(0, cap).map((row, i) => ({ ...row, rank: i + 1 }))
   }
 
+  // Today's date in UTC ('YYYY-MM-DD'), the "is it out yet" line used by
+  // 20261202031000_upcoming_bookmarks.
+  todayUtc() {
+    return new Date(Date.now()).toISOString().slice(0, 10)
+  }
+
+  // Port of get_popular_upcoming (20261202031000_upcoming_bookmarks): movies
+  // not out yet, by distinct users with them on their watchlist; ties go to
+  // the earliest release date, then the lowest TMDb id. At most 50.
+  getPopularUpcoming(limit = 50) {
+    const today = this.todayUtc()
+    const savers = new Map()
+    for (const w of this.watchlist) {
+      const movie = this.movies.find((m) => m.tmdb_id === w.movie_id)
+      if (!movie?.release_date || !(movie.release_date > today)) continue
+      if (!savers.has(movie.tmdb_id)) savers.set(movie.tmdb_id, new Set())
+      savers.get(movie.tmdb_id).add(w.user_id)
+    }
+    const rows = [...savers].map(([id, users]) => {
+      const m = this.movies.find((x) => x.tmdb_id === id)
+      return { movie_id: id, title: m.title, year: m.year ?? null, poster_path: m.poster_path ?? null, genres: m.genres ?? [], release_date: m.release_date, bookmarks: users.size }
+    })
+    rows.sort((a, b) => b.bookmarks - a.bookmarks || a.release_date.localeCompare(b.release_date) || a.movie_id - b.movie_id)
+    const cap = Math.min(Math.max(limit ?? 50, 1), 50)
+    return rows.slice(0, cap).map((row, i) => ({ ...row, rank: i + 1 }))
+  }
+
   // ---------------------------------------------------------------- clients
 
   // What `createClient` from @supabase/supabase-js returns in tests.
@@ -1308,6 +1341,12 @@ export class FakeBackend {
       return jsonResponse(200, { id: person.id, cast: person.credits })
     }
     if (path === '/trending/movie/week') return jsonResponse(200, { results: t.trending })
+    // 20 per page, like TMDb. The list is whatever was added with
+    // upcoming: true, released or not (the real list carries recent releases).
+    if (path === '/movie/upcoming') {
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
+      return jsonResponse(200, { page, results: t.upcoming.slice((page - 1) * 20, page * 20), total_pages: Math.ceil(t.upcoming.length / 20) })
+    }
 
     const recs = /^\/movie\/(\d+)\/recommendations$/.exec(path)
     if (recs) {
@@ -1450,6 +1489,8 @@ class FakeClient {
           return { data: null, error: null }
         case 'get_review_comments':
           return { data: b.getReviewComments(uid, args.p_review_id), error: null }
+        case 'get_popular_upcoming':
+          return { data: b.getPopularUpcoming(args.p_limit ?? 50), error: null }
         case 'get_leaderboard':
           return { data: b.getLeaderboard(args.p_period ?? 'weekly', args.p_category ?? 'highest', args.p_limit, args.p_genre ?? null), error: null }
         case 'claim_omdb_call':
