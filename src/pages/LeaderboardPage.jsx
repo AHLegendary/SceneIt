@@ -151,8 +151,8 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
         metaOf: (movie) => (
           <>
             <CalendarIcon size={16} />
-            <span>Releases {formatReleaseDate(movie.release_date)}</span>
-            {movie.genres?.length > 0 && <span>· {movie.genres.slice(0, 2).join(' · ')}</span>}
+            <span className="up-row__date"><span className="up-row__label">Releases </span>{formatReleaseDate(movie.release_date)}</span>
+            {movie.genres?.length > 0 && <span className="up-row__genres">· {movie.genres.slice(0, 2).join(' · ')}</span>}
           </>
         ),
         actionOf: (movie) => <BookmarkButton movie={movie} signedIn={signedIn} onSignIn={onBookmarkSignIn} className="up-bm--row" />,

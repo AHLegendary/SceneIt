@@ -89,10 +89,12 @@
 .cm-row--action .cm-row__btn { padding-right: 84px; }
 .up-bm--row { position: absolute; top: 50%; right: 24px; transform: translateY(-50%); }
 .up-row__meta { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
-.up-row__meta > span { overflow: hidden; text-overflow: ellipsis; }
+.up-row__date { flex: none; }
+.up-row__genres { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .up-row__meta .up-cal { flex: none; color: var(--accent); }
 .up-board__count { margin-top: 14px; }
 @media (max-width: 760px) {
+  .up-row__label, .up-row__genres { display: none; }
   .cm-row--action .cm-row__btn { padding-right: 60px; }
   .up-bm--row { right: 12px; }
 }
