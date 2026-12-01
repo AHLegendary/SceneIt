@@ -84,7 +84,7 @@
 }
 
 /* ------------------------------------------------------------ Popular Upcoming */
-.cm-toolbar--upcoming { justify-content: center; }
+/* Popular Upcoming keeps the sort control where it is (no re-centering under the pointer). */
 .cm-row--action { position: relative; }
 .cm-row--action .cm-row__btn { padding-right: 84px; }
 .up-bm--row { position: absolute; top: 50%; right: 24px; transform: translateY(-50%); }
