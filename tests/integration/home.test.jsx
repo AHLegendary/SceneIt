@@ -57,7 +57,46 @@ describe('the welcome strip', () => {
   it('spotlights one trending movie with a details button', async () => {
     await open({ as: null })
     const spot = await screen.findByRole('region', { name: 'Trending spotlight' })
-    expect(within(spot).getByRole('button', { name: 'View details' })).toBeTruthy()
+    expect(within(spot).getByRole('button', { name: 'View Details' })).toBeTruthy()
+  })
+
+  it('keeps the spotlight still: one movie, no dots, no rotation', async () => {
+    await open({ as: null })
+    const spot = await screen.findByRole('region', { name: 'Trending spotlight' })
+    const first = within(spot).getByRole('heading', { level: 2 }).textContent
+    expect(spot.querySelectorAll('img.ch-hero__img')).toHaveLength(1)
+    expect(within(spot).queryAllByRole('tab')).toHaveLength(0)
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(document.querySelector('[class*="dot"], [aria-label*="slide" i]')).toBeNull()
+    await new Promise((resolve) => setTimeout(resolve, 1200))
+    expect(within(screen.getByRole('region', { name: 'Trending spotlight' })).getByRole('heading', { level: 2 }).textContent).toBe(first)
+  })
+
+  it('opens the spotlight movie from View Details', async () => {
+    const { user } = await open({ as: null })
+    const spot = await screen.findByRole('region', { name: 'Trending spotlight' })
+    const name = within(spot).getByRole('heading', { level: 2 }).textContent
+    await user.click(within(spot).getByRole('button', { name: 'View Details' }))
+    expect(await screen.findByRole('dialog', { name })).toBeTruthy()
+  })
+})
+
+describe('curved rows', () => {
+  it('turns the row arrows off at the ends of the row', async () => {
+    await open({ as: null })
+    await waitFor(() => expect(cardTitles('Trending Now')).toEqual(['Trend One', 'Trend Two']))
+    // jsdom has no layout, so the rail has nothing to scroll: both ends at once.
+    expect(row('Trending Now').getByRole('button', { name: 'Scroll Trending Now left' }).disabled).toBe(true)
+    expect(row('Trending Now').getByRole('button', { name: 'Scroll Trending Now right' }).disabled).toBe(true)
+  })
+
+  it('puts every card in its own slot with a reflection only once the image loads', async () => {
+    await open({ as: null })
+    await waitFor(() => expect(cardTitles('Trending Now')).toHaveLength(2))
+    const slots = rowEl('Trending Now').querySelectorAll('.ch-slot')
+    expect(slots).toHaveLength(2)
+    slots.forEach((slot) => expect(slot.querySelector('.ch-tilt > .card')).not.toBeNull())
+    expect(rowEl('Trending Now').querySelectorAll('.ch-reflection')).toHaveLength(0)
   })
 })
 
