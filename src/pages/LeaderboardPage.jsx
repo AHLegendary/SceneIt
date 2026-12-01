@@ -197,7 +197,7 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
     const rest = rows.slice(3)
     content = (
       <>
-        <Podium rows={rows.slice(0, 3)} valueOf={valueOf} onOpen={onOpen} />
+        <Podium rows={rows.slice(0, 3)} valueOf={valueOf} onOpen={onOpen} dateOf={upcoming ? (movie) => formatReleaseDate(movie.release_date) : null} />
         {rest.length > 0 && <RankList rows={rest.slice(0, shown)} valueOf={valueOf} onOpen={onOpen} label={upcoming ? 'More upcoming movies' : 'More ranked movies'} {...upcomingRow} />}
         {upcoming && (
           <p className="cm-muted cm-board__note up-board__count" role="status">
@@ -319,7 +319,9 @@ function GenreSelect({ value, options, onChange }) {
 // 3rd right, each poster standing on its own lit cylinder with a rank medal,
 // the title and the score on the cylinder's front. Fewer than three movies:
 // the empty places are simply left out.
-function Podium({ rows, valueOf, onOpen }) {
+// Popular Upcoming passes dateOf: each movie's release date goes under its
+// title (storyboard panel 7) and the total moves down a line.
+function Podium({ rows, valueOf, onOpen, dateOf = null }) {
   const order = [rows[1], rows[0], rows[2]].filter(Boolean)
   return (
     <div className="cm-podium">
@@ -328,9 +330,9 @@ function Podium({ rows, valueOf, onOpen }) {
         {order.map((movie) => {
           const value = valueOf(movie)
           return (
-            <li key={movie.id} className={`cm-pod cm-pod--${movie.rank}`}>
+            <li key={movie.id} className={`cm-pod cm-pod--${movie.rank}${dateOf ? ' cm-pod--dated' : ''}`}>
               <span className="cm-pod__cyl" aria-hidden="true" />
-              <button type="button" className="cm-pod__btn" onClick={() => onOpen(movie.id)} aria-label={`#${movie.rank} ${movie.title}, ${value.text}${value.unit ? ` ${value.unit}` : ''}. Open details`}>
+              <button type="button" className="cm-pod__btn" onClick={() => onOpen(movie.id)} aria-label={`#${movie.rank} ${movie.title}${dateOf ? `, releases ${dateOf(movie)}` : ''}, ${value.text}${value.unit ? ` ${value.unit}` : ''}. Open details`}>
                 {movie.rank === 1 && (
                   <>
                     <img className="cm-pod__crown" src="/community/crown.svg" alt="" />
@@ -343,6 +345,7 @@ function Podium({ rows, valueOf, onOpen }) {
                 </span>
                 <span className="cm-pod__medal">{movie.rank}</span>
                 <span className="cm-pod__title">{movie.title}</span>
+                {dateOf && <span className="cm-pod__date">{dateOf(movie)}</span>}
                 <span className="cm-score cm-pod__score">
                   {value.text}
                   {value.unit && <small> {value.unit}</small>}

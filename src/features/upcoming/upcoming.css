@@ -95,6 +95,29 @@
 .up-row__genres { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .up-row__meta .up-cal { flex: none; color: var(--accent); }
 .up-board__count { margin-top: 14px; }
+/* Podium release dates: a line under the title; the total moves down one. */
+.cm-pod__date {
+  position: absolute;
+  left: calc(var(--x) * 100cqw / 785);
+  width: calc(var(--w) * 100cqw / 785);
+  top: calc((var(--ty) + 42) * 100cqw / 785);
+  font-size: max(11px, calc(13.5 * 100cqw / 785));
+  font-weight: 600;
+  color: var(--cm-ink-2, var(--ink-2));
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+.cm-pod--1 .cm-pod__date { top: calc((var(--ty) + 54) * 100cqw / 785); }
+.cm-pod--dated .cm-pod__score { top: calc((var(--ty) + 59) * 100cqw / 785); }
+.cm-pod--dated.cm-pod--1 .cm-pod__score { top: calc((var(--ty) + 71) * 100cqw / 785); }
+/* Phones: the podium is too small for a third line; the date stays in the
+   details (and on every list row). */
+@media (max-width: 760px) {
+  .cm-pod__date { display: none; }
+  .cm-pod--dated .cm-pod__score { top: calc((var(--ty) + 46) * 100cqw / 785); }
+  .cm-pod--dated.cm-pod--1 .cm-pod__score { top: calc((var(--ty) + 58) * 100cqw / 785); }
+}
 @media (max-width: 760px) {
   .up-row__label, .up-row__genres { display: none; }
   .cm-row--action .cm-row__btn { padding-right: 60px; }

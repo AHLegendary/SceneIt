@@ -157,6 +157,8 @@ describe('Leaderboard: Popular Upcoming', () => {
     expect(screen.queryByRole('combobox', { name: 'Genre' })).toBeNull()
     expect(screen.getByText('The most anticipated upcoming movies on SceneIt, ranked by bookmarks.')).toBeTruthy()
     expect(document.querySelector('.cm-pod--1 .cm-pod__score').textContent).toBe('3 bookmarks')
+    // Release dates on the podium too (storyboard panel 7).
+    expect([...document.querySelectorAll('.cm-pod')].map((li) => li.querySelector('.cm-pod__date').textContent)).toEqual(['Dec 11, 2026', 'Dec 31, 2026', 'Jan 10, 2027'])
     expect(document.querySelector('.cm-row .cm-row__meta').textContent).toContain('Releases Dec 6, 2026')
     // The bookmark is a sibling of the row's button.
     const row = document.querySelector('.cm-row')
