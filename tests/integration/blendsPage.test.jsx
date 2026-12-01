@@ -133,6 +133,22 @@ describe('invites', () => {
   })
 })
 
+describe('the last seat', () => {
+  it('tells whoever loses the race that the blend is full, not that the invite is invalid', async () => {
+    const id = backend.addBlend(bob, ['d', 'e', 'f'].map((username) => backend.addUser({ username })))
+    backend.addBlendInvite(id, bob, cara)
+    backend.addBlendInvite(id, bob, alice)
+    await open({ ranked: 0, friends: [] })
+    await screen.findByRole('button', { name: 'Accept' })
+    // Cara takes the last seat first, which expires Alice's invite.
+    backend.respondToBlendInvite(cara.id, backend.blend_invites.find((i) => i.invitee_id === cara.id).id, true)
+    const { default: userEvent } = await import('@testing-library/user-event')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Accept' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toContain('This blend is full')
+  })
+})
+
 describe('your blends', () => {
   const MANY = MOVIES.slice(0, 12).map((m) => m.id)
 

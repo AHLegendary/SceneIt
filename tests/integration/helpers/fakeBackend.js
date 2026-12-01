@@ -986,7 +986,9 @@ export class FakeBackend {
   renameBlend(uid, blendId, name) {
     const blend = this.lockOwnedBlend(uid, blendId)
     const clean = String(name ?? '').replace(/\s+/g, ' ').trim() || null
-    if (clean && clean.length > 40) throw pgError('name_invalid', '22023')
+    // char_length counts code points; blend_name_visible strips invisible characters.
+    const invisible = /[\s\u00AD\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0]|\u034F|\p{Variation_Selector}/gu
+    if (clean && ([...clean].length > 40 || clean.replace(invisible, '') === '')) throw pgError('name_invalid', '22023')
     blend.name = clean
     return clean
   }
@@ -1058,6 +1060,9 @@ export class FakeBackend {
 
   // respond_to_blend_invite: accepting joins the blend. Returns the blend id.
   respondToBlendInvite(uid, inviteId, accept) {
+    // Lost the race for the last seat: the winner's join expired this invite.
+    const lost = this.blend_invites.find((i) => i.id === inviteId && i.invitee_id === uid && i.status === 'expired')
+    if (lost && this.blend_members.filter((m) => m.blend_id === lost.blend_id).length >= 5) throw pgError('blend_full', 'P0001')
     const invite = this.blend_invites.find((i) => i.id === inviteId && i.invitee_id === uid && i.status === 'pending')
     if (!invite) throw pgError('invite_invalid', 'P0001')
     if (new Date(invite.expires_at) <= new Date()) throw pgError('invite_expired', 'P0001')
@@ -1066,6 +1071,12 @@ export class FakeBackend {
       this.blend_members.push({ blend_id: invite.blend_id, user_id: uid, joined_at: this.now() })
     }
     this.setBlendInviteStatus(invite, accept ? 'accepted' : 'declined')
+    // expire_invites_when_blend_full: a full blend's other open invites expire.
+    if (accept && this.blend_members.filter((m) => m.blend_id === invite.blend_id).length >= 5) {
+      for (const other of this.blend_invites) {
+        if (other.blend_id === invite.blend_id && other.status === 'pending') this.setBlendInviteStatus(other, 'expired')
+      }
+    }
     return invite.blend_id
   }
 

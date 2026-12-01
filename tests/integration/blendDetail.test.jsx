@@ -124,6 +124,26 @@ describe('owner controls', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Alice_99, bob' })).toBeTruthy()
   })
 
+  it('allows a 40-emoji name and refuses one with nothing visible', async () => {
+    const { user } = await openBlend()
+    const dialog = await openManage(user)
+    const input = dialog.getByLabelText('Group name')
+    await user.click(input)
+    await user.paste('\u200B')
+    expect(dialog.getByText('Use at least one visible character, or leave it blank.')).toBeTruthy()
+    expect(dialog.getByRole('button', { name: 'Save name' }).disabled).toBe(true)
+    await user.clear(input)
+    await user.paste('🎬'.repeat(40))
+    await user.click(dialog.getByRole('button', { name: 'Save name' }))
+    await waitFor(() => expect(backend.blends[0].name).toBe('🎬'.repeat(40)))
+  })
+
+  it('makes Leave blend and Manage group one column of equal width', async () => {
+    await openBlend()
+    const actions = (await screen.findByRole('button', { name: 'Manage group' })).parentElement
+    expect(actions.classList.contains('mb-hero__actions')).toBe(true)
+  })
+
   it('removes a member only after confirming', async () => {
     const { user } = await openBlend()
     const dialog = await openManage(user)
