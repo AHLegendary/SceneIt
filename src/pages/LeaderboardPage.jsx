@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SearchField } from '../components/CommunitySearch.jsx'
 import Icon from '../components/Icon.jsx'
 import Segmented from '../components/Segmented.jsx'
@@ -87,6 +87,8 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
   const upcoming = category === 'upcoming'
   const key = upcoming ? 'upcoming' : `${period}-${category}-${genre}`
   const watchlist = useMyWatchlist()
+  const toolbarRef = useRef(null)
+  useToolbarWrap(toolbarRef, upcoming)
   // Reload Popular Upcoming when a bookmark change has reached the database.
   const savedVersion = upcoming ? watchlist.version ?? 0 : 0
 
@@ -227,7 +229,7 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
         label="Search this leaderboard for a movie"
       />
 
-      <div className={`cm-toolbar cm-toolbar--board${upcoming ? ' cm-toolbar--upcoming' : ''}`}>
+      <div className="cm-toolbar cm-toolbar--board" ref={toolbarRef}>
         <IconSegmented label="Sort by" options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
         {/* Popular Upcoming has no time or genre filter. */}
         {!upcoming && (
@@ -248,6 +250,34 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
       {content}
     </section>
   )
+}
+
+// With three sorts the time control doesn't always fit beside them (e.g. at
+// 1440 and 1366 wide). Then it starts the next row, and the divider between
+// the two would hang alone at the end of the first row, so it's hidden. Fit
+// is worked out from the controls' own widths (not from where they ended up),
+// so hiding the divider can't flip the answer back.
+function useToolbarWrap(ref, off) {
+  useLayoutEffect(() => {
+    const bar = ref.current
+    if (!bar || off) return undefined
+    const measure = () => {
+      const [sort, divider, period] = ['.cm-seg-icons', '.cm-toolbar__divider', '[aria-label="Time period"]'].map((q) => bar.querySelector(q))
+      if (!sort || !divider || !period) return
+      const css = getComputedStyle(divider)
+      const dividerWidth = 1 + (parseFloat(css.marginLeft) || 0) + (parseFloat(css.marginRight) || 0)
+      const needed = sort.offsetWidth + dividerWidth + period.offsetWidth
+      bar.classList.toggle('is-wrapped', needed > bar.clientWidth + 0.5)
+    }
+    measure()
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null
+    observer?.observe(bar)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [ref, off])
 }
 
 // The same pill control as Segmented, with an icon on each option.

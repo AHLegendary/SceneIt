@@ -84,7 +84,9 @@
 }
 
 /* ------------------------------------------------------------ Popular Upcoming */
-/* Popular Upcoming keeps the sort control where it is (no re-centering under the pointer). */
+/* The time control starts a new row when it doesn't fit beside the three
+   sorts (useToolbarWrap): no divider hanging at the end of the first row. */
+.cm-toolbar--board.is-wrapped .cm-toolbar__divider { display: none; }
 .cm-row--action { position: relative; }
 .cm-row--action .cm-row__btn { padding-right: 84px; }
 .up-bm--row { position: absolute; top: 50%; right: 24px; transform: translateY(-50%); }
