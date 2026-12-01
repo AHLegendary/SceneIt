@@ -135,6 +135,36 @@ select public.save_ranking(980005, 'loved', 0, false);
 select public.save_ranking(980007, 'loved', 0, false);
 select pg_temp.eq('released and undated movies can be ranked',
   (select count(*) from public.rankings where user_id = (select id from u where n = 5) and movie_id in (980005, 980007)), 2::bigint);
+-- a movie ranked before its date moved into the future can still be reranked
+-- (20261202033000), but not ranked fresh after removing it
+reset role;
+update public.movies set release_date = pg_temp.today() + 60 where tmdb_id = 980005;
+set local role authenticated;
+select pg_temp.act_as((select id from u where n = 5));
+select public.save_ranking(980005, 'okay', 0, false);
+select pg_temp.eq('rerank of a postponed movie allowed',
+  (select category from public.rankings where user_id = (select id from u where n = 5) and movie_id = 980005), 'okay');
+select public.remove_ranking(980005);
+-- (the next request is a new transaction: nothing was taken out in it)
+select set_config('sceneit.removed_rankings', '', true);
+do $$
+begin
+  perform public.save_ranking(980005, 'loved', 0, false);
+  raise exception 'FAIL: fresh ranking of a postponed movie accepted';
+exception when check_violation then
+  raise notice 'ok fresh ranking after removal still refused';
+end $$;
+do $$
+begin
+  insert into public.rankings (user_id, movie_id, position, category) values ((select id from u where n = 5), 980005, 5, 'meh');
+  raise exception 'FAIL: direct insert of an unreleased movie accepted';
+exception when check_violation then
+  raise notice 'ok direct insert refused';
+end $$;
+reset role;
+update public.movies set release_date = pg_temp.today() - 3 where tmdb_id = 980005;
+set local role authenticated;
+select pg_temp.act_as((select id from u where n = 5));
 -- removing your own bookmark is idempotent
 delete from public.watchlist where user_id = (select id from u where n = 5) and movie_id = 980002;
 delete from public.watchlist where user_id = (select id from u where n = 5) and movie_id = 980002;

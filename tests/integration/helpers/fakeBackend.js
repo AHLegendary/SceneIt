@@ -496,9 +496,11 @@ export class FakeBackend {
     if (!this.movies.some((m) => m.tmdb_id === movieId)) {
       throw pgError('insert or update on table "rankings" violates foreign key constraint "rankings_movie_id_fkey"', '23503')
     }
-    // The rankings_require_released trigger (20261202031000).
+    // The rankings_require_released trigger (20261202031000): no new ranking
+    // before release; reranking one you already have is fine (20261202033000).
     const release = this.movies.find((m) => m.tmdb_id === movieId)?.release_date
-    if (release && release > this.todayUtc()) throw pgError("This movie isn't out yet. You can rank it after it's released.", '23514')
+    const reranking = this.rankings.some((r) => r.user_id === uid && r.movie_id === movieId)
+    if (release && release > this.todayUtc() && !reranking) throw pgError("This movie isn't out yet. You can rank it after it's released.", '23514')
 
     const mine = () => this.rankings.filter((r) => r.user_id === uid)
     let firstRanked = null

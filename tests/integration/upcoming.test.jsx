@@ -310,6 +310,18 @@ describe('details of an unreleased movie', () => {
     expect(res.error.code).toBe('23514')
   })
 
+  it('a movie ranked before its date moved into the future can still be reranked, not ranked afresh', async () => {
+    seedSaved([{ id: 964002, title: 'Postponed', date: day(-10), by: [] }])
+    const client = backend.createClient('http://x', 'anon', { auth: { persistSession: false } })
+    await client.auth.signInWithPassword({ email: alice.email, password: alice.password })
+    expect((await client.rpc('save_ranking', { p_movie_id: 964002, p_category: 'okay', p_position: 0 })).error).toBeNull()
+    backend.movies.find((m) => m.tmdb_id === 964002).release_date = day(30)
+    expect((await client.rpc('save_ranking', { p_movie_id: 964002, p_category: 'loved', p_position: 0 })).error).toBeNull()
+    expect(backend.rankingOf(alice, 964002).category).toBe('loved')
+    await client.rpc('remove_ranking', { p_movie_id: 964002 })
+    expect((await client.rpc('save_ranking', { p_movie_id: 964002, p_category: 'loved', p_position: 0 })).error.code).toBe('23514')
+  })
+
   it('search offers no Rank button for a movie that is not out yet', async () => {
     seedTmdbUpcoming()
     const { user } = await open()
