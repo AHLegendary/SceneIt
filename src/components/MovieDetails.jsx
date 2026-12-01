@@ -9,6 +9,7 @@ import { isCatalogMovie, posterUrl } from '../lib/localStore.js'
 import { formatRuntime, formatVotes } from '../lib/movieDetails.js'
 import { getMovie as fetchMovie, getRatings } from '../lib/movies.js'
 import { useMyTiers } from '../lib/useMyList.js'
+import { useTrailerLookup, useTrailerPlayer } from '../lib/useTrailer.js'
 import { useMyWatchlist } from '../lib/useWatchlist.js'
 import { addToWatchlist, removeFromWatchlist } from '../lib/watchlist.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
@@ -31,6 +32,10 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
   // shared, so it's filled in place and this just triggers a re-render).
   const [, setFilled] = useState(0)
   const [detailsFailed, setDetailsFailed] = useState(false)
+  // Watch trailer: looked up as soon as the panel opens (one cached request).
+  const player = useTrailerPlayer()
+  const trailerLookup = useTrailerLookup(player.enabled ? movie.tmdb_id ?? null : null, true)
+  const trailerNoteId = useId()
 
   const tierIndex = tiers.findIndex((tier) => tier.some((m) => m.id === movie.id))
   const ranked = tierIndex !== -1
@@ -271,6 +276,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
                 {signedIn ? 'Rank it' : 'Log in to rank'}
               </button>
             )}
+            <TrailerAction movie={movie} lookup={trailerLookup} player={player} noteId={trailerNoteId} />
             {signedIn && !ranked && movie.tmdb_id && (
               <button type="button" className="btn btn--light" onClick={toggleWatchlist} disabled={watchBusy} aria-pressed={onWatchlist}>
                 <Icon name={onWatchlist ? 'check' : 'bookmark'} size={16} />
@@ -313,5 +319,37 @@ function StatTile({ label, outside = false, state = null, children }) {
         children
       )}
     </div>
+  )
+}
+
+// "Watch trailer": opens the trailer player over the panel when the movie has
+// an official trailer we can embed. Otherwise the button is disabled and a
+// short note says why (still checking, none, or the check failed).
+function TrailerAction({ movie, lookup, player, noteId }) {
+  const ready = player.enabled && lookup.status === 'ready'
+  const note = !player.enabled || !movie.tmdb_id
+    ? 'No trailer available'
+    : lookup.status === 'none'
+      ? 'No official trailer available'
+      : lookup.status === 'failed'
+        ? "Couldn't check for a trailer"
+        : lookup.status === 'ready'
+          ? null
+          : 'Checking for a trailer…'
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--light"
+        disabled={!ready}
+        aria-describedby={note ? noteId : undefined}
+        aria-busy={lookup.status === 'loading' || undefined}
+        onClick={(e) => player.open({ movie, trailer: lookup.trailer, returnFocus: e.currentTarget })}
+      >
+        <Icon name="play" size={16} />
+        Watch trailer
+      </button>
+      {note && <span id={noteId} className="glass__trailer-note">{note}</span>}
+    </>
   )
 }

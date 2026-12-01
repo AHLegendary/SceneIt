@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
 import MovieDetails from './components/MovieDetails.jsx'
 import RecsUnlockedDialog from './components/RecsUnlockedDialog.jsx'
+import { TrailerProvider } from './components/TrailerPlayer.jsx'
 import SearchDialog from './components/SearchDialog.jsx'
 import CompareView from './features/ranking/CompareView.jsx'
 import { BLEND_MAX_MEMBERS } from './features/blends/blends.js'
@@ -145,6 +146,8 @@ function App() {
   const loginPage = page === 'login' || page === 'signup'
 
   return (
+    // One trailer player for the whole app; nothing plays during a head-to-head comparison.
+    <TrailerProvider disabled={Boolean(ranking)}>
     <div className="app">
       <TopNav
         current={page === 'blend' ? 'blends' : page}
@@ -236,6 +239,7 @@ function App() {
         />
       )}
     </div>
+    </TrailerProvider>
   )
 }
 
