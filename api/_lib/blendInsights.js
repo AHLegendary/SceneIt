@@ -16,7 +16,7 @@
 //     member joining or leaving changes the key, so a stale result can't be
 //     served; the old entry just ages out.
 
-import { fetchTmdbRecommendations } from './tmdb.js';
+import { tmdbFetch, toMovie } from './tmdb.js';
 import { mergeTmdbRecs } from '../../src/features/recommendations/recommend.js';
 import { addCatalogLinks, BLEND_REC_LIMIT, pickBlendSeeds, scoreBlend } from '../../src/features/blends/blendRecs.js';
 import { compatibilityReport, publicCompatibility, rowsToEntries } from '../../src/features/blends/compatibility.js';
@@ -40,10 +40,20 @@ function remember(cache, key, value) {
   cache.set(key, value);
 }
 
+// TMDb's recommendations for one movie, like fetchTmdbRecommendations in
+// tmdb.js but keeping backdrop_path, which a blend uses as its cover.
 async function seedRecommendations(tmdbId) {
   const hit = tmdbCache.get(tmdbId);
   if (hit && Date.now() - hit.at < TMDB_TTL) return hit.movies;
-  const movies = await fetchTmdbRecommendations(tmdbId);
+  const data = await tmdbFetch(`/movie/${tmdbId}/recommendations`, { page: '1' });
+  const movies = (data.results ?? [])
+    .filter((m) => m && m.id && m.title && !m.adult)
+    .map((m) => ({
+      ...toMovie(m),
+      backdrop_path: m.backdrop_path || null,
+      tmdb_rating: m.vote_average ?? null,
+      tmdb_votes: m.vote_count ?? null,
+    }));
   remember(tmdbCache, tmdbId, { at: Date.now(), movies });
   return movies;
 }
@@ -138,6 +148,7 @@ export async function blendInsights(blendId, memberIds, lists) {
         title: movie.title,
         year: movie.year ?? null,
         poster_path: movie.poster_path ?? null,
+        backdrop_path: movie.backdrop_path ?? null,
         genres: movie.genres ?? [],
         overview: movie.overview ?? '',
       },

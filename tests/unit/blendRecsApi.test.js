@@ -44,7 +44,7 @@ const call = async (query = { id: BLEND }, headers = { authorization: 'Bearer go
 const row = (id, position, category) => ({
   movie_id: id, position, category, movies: { tmdb_id: id, title: `Movie ${id}`, year: 2020, genres: [] },
 });
-const tmdbMovie = (id) => ({ id, title: `Found ${id}`, release_date: '2021-01-01', genre_ids: [], vote_average: 7.8, vote_count: 900 });
+const tmdbMovie = (id) => ({ id, title: `Found ${id}`, release_date: '2021-01-01', genre_ids: [], vote_average: 7.8, vote_count: 900, backdrop_path: `/b${id}.jpg` });
 
 beforeEach(() => {
   clearBlendCaches();
@@ -120,13 +120,14 @@ describe('GET /api/blends/recommendations', () => {
     const res = await call();
     expect(res.statusCode).toBe(200);
     const byId = new Map(res.body.results.map((r) => [r.movie.tmdb_id, r]));
-    expect(byId.get(500)).toMatchObject({ movie: { title: 'Found 500' }, lovedCount: 0, lovedBy: [], memberCount: 2, because: 'Movie 1' });
+    expect(byId.get(500)).toMatchObject({ movie: { title: 'Found 500', backdrop_path: '/b500.jpg' }, lovedCount: 0, lovedBy: [], memberCount: 2, because: 'Movie 1' });
+    expect(byId.get(3).movie.backdrop_path).toBeNull(); // members' own movies: the client fills it from the catalog
     expect(byId.get(3)).toMatchObject({ lovedCount: 1, lovedBy: ['ben'], memberCount: 2 });
     expect(byId.has(1)).toBe(false); // both ranked it
     expect(byId.has(4)).toBe(false); // Ben's "Not a fan"
     for (const r of res.body.results) {
       expect(Object.keys(r).sort()).toEqual(['because', 'lovedBy', 'lovedCount', 'memberCount', 'movie']);
-      expect(Object.keys(r.movie).sort()).toEqual(['genres', 'overview', 'poster_path', 'title', 'tmdb_id', 'year']);
+      expect(Object.keys(r.movie).sort()).toEqual(['backdrop_path', 'genres', 'overview', 'poster_path', 'title', 'tmdb_id', 'year']);
     }
   });
 
