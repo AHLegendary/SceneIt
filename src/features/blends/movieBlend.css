@@ -552,8 +552,10 @@
 }
 .mb-hero__meta .mb-avatars { gap: calc(var(--u) * 9); margin-top: calc(var(--u) * 4); }
 .mb-hero__compat { padding-left: calc(var(--u) * 36); }
-.mb-hero__actions { display: flex; flex-direction: column; gap: calc(var(--u) * 13); padding-left: calc(var(--u) * 33); }
-.mb-hero__actions .mb-btn { width: calc(var(--u) * 180); min-width: max-content; height: max(40px, calc(var(--u) * 45)); font-size: max(14px, calc(var(--u) * 18)); }
+/* Leave blend and Manage group share one width (the reference's 180): a
+   one-column grid sizes both to the wider of the two. */
+.mb-hero__actions { display: grid; grid-template-columns: minmax(calc(var(--u) * 180), max-content); gap: calc(var(--u) * 13); padding-left: calc(var(--u) * 33); }
+.mb-hero__actions .mb-btn { width: 100%; padding: 0 calc(var(--u) * 14); gap: calc(var(--u) * 8); height: max(40px, calc(var(--u) * 45)); font-size: max(14px, calc(var(--u) * 18)); }
 
 /* ------------------------------------------------------------ recommendation rows */
 .mb-recs { display: flex; flex-direction: column; }
@@ -786,7 +788,7 @@
   .mb-hero { border: 1px solid rgb(110 165 198 / 0.7); border-radius: 20px; }
   .mb-hero__cover { width: 100%; height: auto; aspect-ratio: 16 / 9; transform: none; }
   .mb-hero__meta, .mb-hero__compat { padding: 0; }
-  .mb-hero__actions { padding: 0; flex-direction: row; flex-wrap: wrap; }
+  .mb-hero__actions { padding: 0; grid-template-columns: 1fr 1fr; }
   .mb-hero__actions .mb-btn { flex: 1; height: 44px; }
   .mb .mb-stage { --cols: 2.3; --pad-l: var(--page-x); --pad-r: var(--page-x); }
   .mb-row__head { transform: none; padding-left: 0; }
