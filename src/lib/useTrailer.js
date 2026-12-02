@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { getTrailer, peekTrailer } from './trailers.js'
+import { getTrailer, peekTrailer, prefetchTrailers } from './trailers.js'
 
 // Hooks for trailers. The player itself is components/TrailerPlayer.jsx.
 
@@ -64,4 +64,22 @@ export function useOnScreenWithoutHover(ref, enabled) {
     return () => observer.disconnect()
   }, [ref, enabled])
   return visible
+}
+
+// When a row of cards scrolls into view, looks up the trailers of all its
+// movies in one batched request (a Home row holds at most 12), so neither
+// hovering nor scrolling the row sideways needs a request of its own.
+export function usePrefetchTrailersWhenVisible(ref, tmdbIds, enabled) {
+  const key = enabled ? tmdbIds.filter(Boolean).join(',') : ''
+  useEffect(() => {
+    const el = ref.current
+    if (!key || !el || typeof IntersectionObserver !== 'function') return undefined
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      observer.disconnect()
+      prefetchTrailers(key.split(',').map(Number))
+    }, { threshold: 0.1 })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [ref, key])
 }

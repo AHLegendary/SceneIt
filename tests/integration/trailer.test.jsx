@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, FakeBackend, launch, ready, screen, waitFor, within } from './helpers/harness.js'
 
 // Trailer preview on the Home glass cards and "Watch trailer" in the details
@@ -291,5 +291,38 @@ describe('player notes', () => {
     })
     await within(dialog).findByRole('alert')
     expect(within(dialog).queryByText(/Starts muted|Press play/)).toBeNull()
+  })
+})
+
+describe('row prefetch', () => {
+  // jsdom has no IntersectionObserver: this one says every observed row is on screen.
+  class OnScreen {
+    constructor(callback) { this.callback = callback }
+    observe(el) { queueMicrotask(() => this.callback([{ target: el, isIntersecting: true }])) }
+    disconnect() {}
+    unobserve() {}
+  }
+
+  it('looks up a row\'s trailers in one request when it comes into view, so hovering asks nothing', async () => {
+    vi.stubGlobal('IntersectionObserver', OnScreen)
+    try {
+      const { user } = await open()
+      await waitFor(() => expect(backend.callsTo('fetched:GET /api/movies/videos').length).toBeGreaterThan(0))
+      const calls = videoCalls()
+      const trendingCall = calls.find((c) => new URL(c.args.url).searchParams.get('ids').split(',').includes('970001'))
+      expect(new URL(trendingCall.args.url).searchParams.get('ids').split(',').sort()).toEqual(['970001', '970002', '970003'])
+      const before = calls.length
+
+      for (const card of ['Trend One (2025)', 'Trend Two (2024)', 'Trend Three (2023)']) {
+        await user.hover(trendingCard(card))
+        await new Promise((r) => setTimeout(r, 200))
+      }
+      expect(playButton('Trend One')).toBeTruthy()
+      expect(playButton('Trend Two')).toBeNull()
+      expect(playButton('Trend Three')).toBeTruthy()
+      expect(videoCalls()).toHaveLength(before)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

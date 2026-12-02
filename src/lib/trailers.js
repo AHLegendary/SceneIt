@@ -131,3 +131,12 @@ async function send(ids) {
     for (const id of ids) settle(id, false, error)
   }
 }
+
+// Asks for every movie of a row at once (one batched request; cached ones are
+// skipped), so hovering a card later finds its answer already there.
+// Failures are ignored: hovering the card tries again.
+export function prefetchTrailers(tmdbIds) {
+  for (const id of new Set(tmdbIds)) {
+    if (peekTrailer(id) === undefined) getTrailer(id).catch(() => {})
+  }
+}

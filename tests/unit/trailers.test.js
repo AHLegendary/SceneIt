@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getTrailer, peekTrailer, resetTrailerCache } from '../../src/lib/trailers.js'
+import { getTrailer, peekTrailer, prefetchTrailers, resetTrailerCache } from '../../src/lib/trailers.js'
 
 const T = (key) => ({ key, site: 'YouTube', name: 'Official Trailer', type: 'Trailer', official: true, language: 'en' })
 const answer = (results, failed = []) => ({ ok: true, status: 200, json: async () => ({ results, failed }) })
@@ -101,5 +101,24 @@ describe('getTrailer', () => {
     expect(await getTrailer(null)).toBeNull()
     expect(await getTrailer('tmdb-1')).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+describe('prefetchTrailers', () => {
+  it('asks for a whole row in one request, skipping what is cached, and swallows failures', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url) => answer(Object.fromEntries(idsOf([url]).map((id) => [id, null])))))
+    const first = getTrailer(1)
+    await vi.advanceTimersByTimeAsync(50)
+    await first
+    prefetchTrailers([1, 2, 3, 3, 4])
+    await vi.advanceTimersByTimeAsync(50)
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(idsOf(fetch.mock.calls[1])).toEqual([2, 3, 4])
+    expect(peekTrailer(4)).toBeNull()
+
+    fetch.mockImplementation(async () => ({ ok: false, status: 502, json: async () => ({}) }))
+    prefetchTrailers([9])
+    await vi.advanceTimersByTimeAsync(50)
+    expect(peekTrailer(9)).toBeUndefined()
   })
 })
