@@ -2271,6 +2271,7 @@ a.comment__name:hover { color: var(--accent); }
 /* Where to watch (movie details): service logos, grouped by stream / rent / buy */
 .watchwhere { display: flex; flex-direction: column; gap: 8px; }
 .watchwhere__title { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
+.watchwhere__empty { margin: 0; font-size: 13px; color: var(--ink-2); }
 .watchwhere__group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .watchwhere__label { min-width: 52px; font-size: 13px; color: var(--ink-2); }
 .watchwhere__logos { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
