@@ -43,12 +43,9 @@ export default function CurvedHero({ movie, live, onOpen }) {
   )
 }
 
-// The frame.
+// The cyan-lit frame of the screen. No floor light or reflection under the
+// big screen (only the small row cards get reflections).
 function HeroFrame() {
-  return <FrameLines />
-}
-
-function FrameLines() {
   return (
     <svg className="ch-hero__frame" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false">
       <path className="ch-hero__glow" d={HERO_PATH} />

@@ -1,0 +1,305 @@
+/* Library & profile pages (Watchlist, Profile, other users' profiles, My List).
+   Every selector starts with .cine-stage, so nothing here touches other pages.
+   The decorative art is the supplied V4 plates and icons in /sceneit-art/,
+   used unchanged; all text, posters, rows and controls stay live DOM. */
+
+.cine-stage {
+  --cine-navy: #02121f;
+  --cine-card: rgb(5 24 40 / 0.82);
+  --cine-card-line: rgb(102 209 255 / 0.22);
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100dvh - var(--nav-h));
+  background: var(--cine-navy);
+}
+
+/* One plate, pinned to the top of the page at viewport height: long lists
+   scroll on over plain navy instead of stretching the art. Decorative only:
+   no clicks, no focus, aria-hidden in the JSX. */
+.cine-stage__art {
+  /* Fixed to the window under the navbar, so the art never ends mid-page
+     when a long list is scrolled. */
+  position: fixed;
+  top: var(--nav-h);
+  left: 0;
+  right: 0;
+  height: calc(100dvh - var(--nav-h));
+  min-height: 480px;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--cine-navy);
+  background-image: var(--cine-plate);
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center bottom;
+}
+/* Edge crops (same plate pixels, supplied separately in layers/), scaled to
+   the art height like the plate itself, feathered on their inner side. */
+.cine-stage__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  height: 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  -webkit-mask-image: var(--cine-edge-mask);
+  mask-image: var(--cine-edge-mask);
+}
+.cine-stage__edge--left {
+  left: 0;
+  aspect-ratio: var(--cine-edge-l-ratio);
+  background-image: var(--cine-edge-l);
+  --cine-edge-mask: linear-gradient(90deg, #000 86%, transparent);
+}
+.cine-stage__edge--right {
+  right: 0;
+  aspect-ratio: var(--cine-edge-r-ratio);
+  background-image: var(--cine-edge-r);
+  --cine-edge-mask: linear-gradient(270deg, #000 86%, transparent);
+}
+.cine-stage[data-art='watchlist'] {
+  --cine-plate: url('/sceneit-art/backgrounds/watchlist.png');
+  --cine-edge-l: url('/sceneit-art/layers/watchlist-left-edge.png');
+  --cine-edge-r: url('/sceneit-art/layers/watchlist-right-edge.png');
+  --cine-edge-l-ratio: 268 / 873;
+  --cine-edge-r-ratio: 301 / 873;
+}
+.cine-stage[data-art='profile'] {
+  --cine-plate: url('/sceneit-art/backgrounds/profile.png');
+  --cine-edge-l: url('/sceneit-art/layers/profile-left-edge.png');
+  --cine-edge-r: url('/sceneit-art/layers/profile-right-edge.png');
+  --cine-edge-l-ratio: 275 / 854;
+  --cine-edge-r-ratio: 309 / 854;
+}
+.cine-stage[data-art='my-list'] {
+  --cine-plate: url('/sceneit-art/backgrounds/my-list-desktop.png');
+  --cine-edge-l: url('/sceneit-art/layers/my-list-desktop-left-edge.png');
+  --cine-edge-r: url('/sceneit-art/layers/my-list-desktop-right-edge.png');
+  --cine-edge-l-ratio: 275 / 854;
+  --cine-edge-r-ratio: 309 / 854;
+}
+/* Edge crops only where cover actually crops the sides: windows narrower
+   than the ~2:1 plates but still landscape; not phones or portrait
+   tablets (there the plate is cropped on
+   purpose and full-height edges would cover the content). */
+@media (min-aspect-ratio: 19 / 10), (max-aspect-ratio: 13 / 10), (max-width: 700px) {
+  .cine-stage__edge { display: none; }
+}
+
+.cine-stage > .page { position: relative; }
+
+/* Page headings with the supplied decorative icons. */
+.cine-stage .cine-title { gap: 14px; }
+.cine-stage .cine-icon {
+  display: inline-block;
+  flex: none;
+  width: auto;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.cine-stage .cine-title__ticks { align-self: center; margin-left: -4px; }
+.cine-stage .recs__title .cine-icon { margin-right: 2px; }
+
+/* ------------------------------------------------------------------ watchlist */
+.cine-watchlist > .page { width: min(1340px, 100%); padding-top: 44px; }
+.cine-watchlist .page__title { font-size: 44px; }
+.cine-watchlist .uprofile__back { font-size: 17px; margin-bottom: 14px; }
+.cine-watchlist .watchlist { max-width: none; }
+.cine-watchlist .wlist { grid-template-columns: repeat(auto-fill, minmax(150px, 165px)); gap: 24px; }
+.cine-watchlist .wlist__open .poster {
+  aspect-ratio: 2 / 3;
+  height: auto;
+  border-radius: 14px;
+  box-shadow: 0 14px 30px rgb(0 0 0 / 0.45);
+}
+.cine-watchlist .wlist__title { font-size: 18px; font-weight: 800; line-height: 1.2; padding: 0 6px; }
+.cine-watchlist .wlist__remove { top: 10px; right: 10px; width: 36px; height: 36px; background: rgb(14 16 22 / 0.82); }
+.cine-watchlist .wlist__remove .icon { width: 18px; height: 18px; }
+.cine-watchlist .wlist__rank .icon { width: 18px; height: 18px; }
+.cine-watchlist .wlist__open { gap: 10px; }
+.cine-watchlist .wlist__rank {
+  margin-top: 10px;
+  padding: 9px 8px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 800;
+  background: rgb(38 44 56 / 0.92);
+}
+.cine-watchlist .wlist__rank:hover { background: rgb(58 66 82 / 0.95); }
+/* Empty / loading / error: just the message, on a readable panel. No
+   placeholder cards. */
+.cine-watchlist .watchlist > .uprofile__muted {
+  align-self: flex-start;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--cine-card);
+  border: 1px solid var(--cine-card-line);
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------------ profile */
+.cine-profile > .page { width: min(1284px, 100%); padding-top: 14px; gap: 17px; }
+/* Reference rhythm at 1717x916: header 140, stats 70, highlights 153. */
+.cine-profile .profile-hero + * { margin-top: 3px; }
+.cine-profile .profile-hero {
+  min-height: 140px;
+  align-items: center;
+  border-radius: 20px;
+  border: 1px solid rgb(102 209 255 / 0.32);
+  background: #011c2f;
+  box-shadow: 0 0 24px rgb(102 209 255 / 0.08);
+}
+/* The fixed header art: the supplied cloud crop, its own feathered edges
+   blending into the header's navy. */
+.cine-profile .sceneit-profile-header {
+  background-image: url('/sceneit-art/layers/profile-header-clouds.png');
+  background-repeat: no-repeat;
+  background-position: right 15% center;
+  background-size: auto 100%;
+}
+.cine-profile .profile-hero__body { align-items: center; padding: 16px 20px 16px 24px; gap: 22px; }
+.cine-profile .profile-hero__avatar {
+  width: 104px;
+  height: 104px;
+  font-size: 46px;
+  background: radial-gradient(circle at 30% 25%, #0f2d46, #03111d 75%);
+}
+.cine-profile .profile-hero .btn { align-self: center; }
+.cine-profile .profile-hero .btn--light {
+  background: rgb(4 18 30 / 0.85);
+  color: var(--ink);
+  border: 1px solid rgb(255 255 255 / 0.28);
+  box-shadow: none;
+}
+.cine-profile .profile-hero .btn--light:hover:not(:disabled) { border-color: var(--accent); box-shadow: var(--glow); }
+.cine-profile .profile-hero__bio--empty { font-style: normal; }
+
+.cine-profile .pstat,
+.cine-profile .hcard,
+.cine-profile .rcard,
+.cine-profile .uprofile,
+.cine-profile .profile__form {
+  background: var(--cine-card);
+  border: 1px solid var(--cine-card-line);
+  box-shadow: none;
+  backdrop-filter: blur(2px);
+}
+.cine-profile .pstat { width: 207px; padding: 9px 18px 8px; border-radius: 16px; }
+.cine-profile .pstat__value { font-size: 30px; }
+.cine-profile .pstat__label { font-size: 15px; color: var(--ink); }
+.cine-profile .highlights { max-width: 646px; gap: 18px; }
+.cine-profile .hcard { border-radius: 16px; padding: 13px 16px 12px; gap: 8px; }
+.cine-profile .hcard .poster--md { height: 102px; }
+.cine-profile .hcard__label { color: var(--accent); font-size: 12px; }
+.cine-profile .recs__title { font-size: 22px; }
+.cine-profile .watchlist,
+.cine-profile .recent { max-width: 924px; }
+.cine-profile .recent__search { background: rgb(4 18 30 / 0.85); border-color: rgb(255 255 255 / 0.22); }
+.cine-profile .rcard__review { background: rgb(9 30 48 / 0.85); }
+.cine-profile .wlist--row .wlist__item { flex-basis: 116px; }
+.cine-profile .wlist--row .wlist__open .poster { height: 133px; }
+.cine-profile .watchlist { gap: 10px; }
+.cine-profile .wlist__rank { background: rgb(6 22 36 / 0.85); border: 1px solid rgb(255 255 255 / 0.2); }
+.cine-profile .wlist__rank:hover { background: rgb(14 38 58 / 0.95); }
+.cine-profile .watchlist > .uprofile__muted { color: var(--ink-2); }
+
+/* Other users' profiles: same header art, avatar beside the name. */
+.cine-profile .uprofile__back { margin-bottom: -6px; align-self: flex-start; }
+.cine-profile .uprofile__hero .profile-hero__body { padding: 18px 24px; }
+.cine-profile .uprofile__identity { gap: 22px; min-width: 0; }
+.cine-profile .uprofile__avatar { width: 96px; height: 96px; font-size: 40px; border-width: 3px; }
+.cine-profile .uprofile__avatar--initial { background: radial-gradient(circle at 30% 25%, #0f2d46, #03111d 75%); }
+.cine-profile .uprofile__pronouns { margin-top: 0; }
+.cine-profile .uprofile__hero .profile__name { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------ my list */
+.cine-mylist > .page { width: min(1120px, 100%); padding-top: 30px; gap: 20px; }
+.cine-mylist .page__title { font-size: 42px; }
+.cine-mylist .page__head .btn--accent {
+  border-radius: 999px;
+  height: 46px;
+  padding: 0 26px;
+  box-shadow: 0 0 22px rgb(var(--accent-rgb) / 0.55);
+}
+.cine-mylist .seg {
+  background: rgb(4 18 30 / 0.88);
+  border-color: rgb(102 209 255 / 0.3);
+  flex-wrap: wrap;
+}
+.cine-mylist .seg__opt { border: 1px solid rgb(255 255 255 / 0.12); }
+.cine-mylist .seg__opt.is-active { border-color: transparent; }
+/* The glowing list. */
+.cine-mylist .board {
+  padding: 12px 10px;
+  border-radius: 20px;
+  background: rgb(3 20 34 / 0.9);
+  border: 2px solid rgb(128 222 255 / 0.95);
+  box-shadow:
+    0 0 0 1px rgb(102 209 255 / 0.45),
+    0 0 16px 2px rgb(102 209 255 / 0.65),
+    0 0 42px 6px rgb(102 209 255 / 0.3),
+    inset 0 0 18px rgb(102 209 255 / 0.28),
+    inset 0 0 0 1px rgb(102 209 255 / 0.35);
+}
+.cine-mylist .row { padding: 12px 18px; }
+.cine-mylist .row + .row { margin-top: 4px; }
+.cine-mylist .row:hover { background: rgb(102 209 255 / 0.07); }
+.cine-mylist .row__rank { color: var(--ink); font-size: 22px; }
+.cine-mylist .row.is-tied:not(.is-tie-start) .row__rank { color: transparent; }
+.cine-mylist .row__title { font-size: 18px; font-weight: 800; }
+.cine-mylist .row__meta { font-size: 15px; color: var(--ink-2); }
+.cine-mylist .row__meta .chip { height: 22px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
+.cine-mylist .row__value { font-size: 26px; text-shadow: 0 0 14px rgb(var(--accent-rgb) / 0.45); }
+.cine-mylist .row__label { font-size: 13px; }
+.cine-mylist .unlock,
+.cine-mylist .tierlist,
+.cine-mylist .empty,
+.cine-mylist > .page > .notice { background: rgb(3 20 34 / 0.9); }
+.cine-mylist .tierlist { border-color: rgb(102 209 255 / 0.5); box-shadow: 0 0 22px rgb(102 209 255 / 0.2); }
+
+/* ------------------------------------------------------------------ tablet */
+@media (max-width: 900px) {
+  .cine-watchlist .page__title { font-size: 36px; }
+  .cine-mylist .page__title { font-size: 34px; }
+}
+
+/* ------------------------------------------------------------------ narrow */
+@media (max-width: 700px) {
+  /* The square My List concept suits narrow screens. */
+  .cine-stage[data-art='my-list'] { --cine-plate: url('/sceneit-art/backgrounds/my-list.png'); }
+  /* Plates keep their aspect ratio: crop the sides, keep the bottom props.
+     The content panels stay readable on top. */
+  .cine-stage__art { background-size: auto 100%; background-position: center bottom; }
+  .cine-stage[data-art='watchlist'] .cine-stage__art { background-position: 6% bottom; }
+  .cine-stage[data-art='profile'] .cine-stage__art { background-position: 2% bottom; }
+
+  .cine-watchlist > .page { padding-top: 24px; }
+  .cine-watchlist .page__title { font-size: 30px; gap: 10px; }
+  .cine-watchlist .page__title .cine-title__lead { height: 34px !important; }
+  .cine-watchlist .page__title .cine-title__ticks { height: 30px !important; }
+  .cine-watchlist .wlist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .cine-watchlist .wlist__title { font-size: 15px; }
+
+  .cine-profile .profile-hero { background-position: right -40px top; background-size: auto 90px; }
+  .cine-profile .profile-hero__body { padding: 16px; gap: 14px; }
+  .cine-profile .profile-hero__avatar { width: 76px; height: 76px; font-size: 32px; }
+  .cine-profile .pstat { width: auto; }
+  .cine-profile .uprofile__avatar { width: 68px; height: 68px; font-size: 28px; }
+  .cine-profile .uprofile__hero .profile-hero__body { padding: 14px 16px; }
+
+  .cine-mylist .page__title { font-size: 30px; gap: 10px; }
+  .cine-mylist .page__title .cine-title__lead { height: 30px !important; }
+  .cine-mylist .page__title .cine-title__ticks { height: 24px !important; }
+  .cine-mylist .row { padding: 10px 8px; gap: 6px 10px; flex-wrap: wrap; }
+  /* Rerank / Remove drop under the title so the title keeps the row width. */
+  .cine-mylist .row__end { display: contents; }
+  .cine-mylist .row__stat { order: 1; min-width: 48px; }
+  .cine-mylist .row__actions { order: 2; flex-basis: 100%; padding-left: 90px; }
+  .cine-mylist .row__actions .row__btn { height: 30px; }
+  .cine-mylist .row__title { font-size: 16px; }
+  .cine-mylist .row__value { font-size: 20px; }
+}

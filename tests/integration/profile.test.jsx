@@ -451,11 +451,11 @@ function stubImageDecoding({ decodes = true } = {}) {
 }
 
 const file = (type = 'image/png', name = 'pic.png') => new File(['fake-bytes'], name, { type })
-const input = (kind) => document.querySelector(kind === 'avatar' ? '.profile-hero__avatar-wrap input[type=file]' : '.profile-hero__tools input[type=file]')
-const choose = (kind, f) => fireEvent.change(input(kind), { target: { files: [f] } })
+const input = () => document.querySelector('.profile-hero__avatar-wrap input[type=file]')
+const choose = (_kind, f) => fireEvent.change(input(), { target: { files: [f] } })
 const picturePath = (kind) => `profile-media/${alice.id}/${kind}.jpg`
 
-describe('profile picture and banner', () => {
+describe('profile picture (no custom banner)', () => {
   beforeEach(() => stubImageDecoding())
 
   it('shows your initial when there is no picture, and offers to add one', async () => {
@@ -485,39 +485,36 @@ describe('profile picture and banner', () => {
     expect(screen.getByRole('button', { name: 'Change profile picture' })).toBeTruthy()
   })
 
-  it('uploads a banner, then offers Change banner and Remove', async () => {
+  it('has no banner controls: the header uses the fixed SceneIt cloud art', async () => {
     await open()
-    fireEvent.error(hero().querySelector('img[hidden]')) // no banner on file yet, like in a browser
-    expect(await screen.findByRole('button', { name: 'Add banner' })).toBeTruthy()
 
-    choose('banner', file())
-
-    await waitFor(() => expect(backend.files.has(picturePath('banner'))).toBe(true))
-    expect(await screen.findByRole('button', { name: 'Change banner' })).toBeTruthy()
-    expect(within(hero()).getByRole('button', { name: 'Remove' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /banner/i })).toBeNull()
+    expect(document.querySelectorAll('input[type=file]')).toHaveLength(1) // the avatar's
+    expect(hero().classList.contains('sceneit-profile-header')).toBe(true)
+    expect(hero().getAttribute('style')).toBeNull() // no custom banner image or top-movie backdrop
+    expect([...document.querySelectorAll('img')].some((img) => img.getAttribute('src')?.includes('banner'))).toBe(false)
   })
 
-  it('shows "Uploading…" while the banner is on its way', async () => {
+  it('leaves a banner stored earlier untouched, and never asks for or shows it', async () => {
+    backend.files.set(picturePath('banner'), 'old-banner-bytes')
+    const { user } = await open()
+    await startEditing(user)
+
+    expect(screen.queryByRole('button', { name: /banner/i })).toBeNull()
+    expect(backend.files.get(picturePath('banner'))).toBe('old-banner-bytes')
+    expect(backend.callsTo('fetch:DELETE /api/profile/media')).toHaveLength(0)
+    expect(backend.callsTo('fetch:PUT /api/profile/media')).toHaveLength(0)
+  })
+
+  it('shows the avatar button as busy while a picture uploads', async () => {
     const gate = backend.hold('PUT /api/profile/media')
     await open()
 
-    choose('banner', file())
+    choose('avatar', file())
 
-    expect((await screen.findByRole('button', { name: 'Uploading…' })).disabled).toBe(true)
+    await waitFor(() => expect(screen.getByRole('button', { name: /profile picture$/ }).disabled).toBe(true))
     gate.release()
-    await screen.findByRole('button', { name: 'Change banner' })
-  })
-
-  it('removes a banner', async () => {
-    await open()
-    choose('banner', file())
-    const { user } = { user: (await import('@testing-library/user-event')).default.setup() }
-    await screen.findByRole('button', { name: 'Change banner' })
-
-    await user.click(within(hero()).getByRole('button', { name: 'Remove' }))
-
-    await waitFor(() => expect(backend.files.has(picturePath('banner'))).toBe(false))
-    expect(await screen.findByRole('button', { name: 'Add banner' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Change profile picture' }).disabled).toBe(false))
   })
 
   it('removes your picture from the edit form', async () => {

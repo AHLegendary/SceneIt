@@ -24,7 +24,8 @@ function Item({ row, children, ...props }) {
 //   onOpen     opens a movie's details (movie id)
 //   onRemove   (movie) => Promise, rejects with a user-facing message
 //   onRank     (movie) => void; adds a Rank it button (for movies you have now watched)
-export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, onRemove, onRank, limit = Infinity, fullHref, heading = true, row = false }) {
+//   headingIcon  optional node shown before the heading (defaults to the bookmark icon)
+export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, onRemove, onRank, limit = Infinity, fullHref, heading = true, row = false, headingIcon }) {
   const [error, setError] = useState(null)
   const unranked = movies.filter((movie) => !rankedIds.has(movie.id))
   const visible = unranked.slice(0, limit)
@@ -85,7 +86,7 @@ export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, 
     <section className="watchlist" aria-label="Watchlist">
       {heading && (
         <div className="recent__head">
-          <h2 className="recs__title"><Icon name="bookmark" size={20} /> Watchlist</h2>
+          <h2 className="recs__title">{headingIcon ?? <Icon name="bookmark" size={20} />} Watchlist</h2>
           {fullHref && status === 'ready' && unranked.length > 0 && (
             <a className="profile__link" href={fullHref}>View all{unranked.length > visible.length ? ` (${unranked.length})` : ''}</a>
           )}

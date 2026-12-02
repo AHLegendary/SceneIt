@@ -1,20 +1,11 @@
-// Theater art behind the welcome text: the film ribbon,
-// cut from the approved design. Purely decorative.
-const BASE = `${import.meta.env.BASE_URL}home/`
-
-const PIECES = [
-  ['film-top-arc', 'ch-art--arc'],
-  ['film-edge-left', 'ch-art--edge'],
-  ['film-left', 'ch-art--film-l'],
-  ['film-right', 'ch-art--film-r'],
-]
+// The art behind the welcome text: the approved V4 welcome plate (floating
+// film strips on navy, no seats), used as supplied. Purely decorative.
+export const HOME_WELCOME_ART = `${import.meta.env.BASE_URL}sceneit-art/backgrounds/home-welcome.png`
 
 export default function CinematicBackdrop() {
   return (
     <div className="ch-backdrop" aria-hidden="true">
-      {PIECES.map(([file, cls]) => (
-        <img key={file} className={`ch-art ${cls}`} src={`${BASE}${file}.png`} alt="" decoding="async" />
-      ))}
+      <img className="ch-art ch-art--welcome" src={HOME_WELCOME_ART} alt="" width="658" height="302" decoding="async" draggable="false" />
     </div>
   )
 }
