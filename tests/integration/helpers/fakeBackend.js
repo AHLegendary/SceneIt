@@ -27,6 +27,9 @@ export const OMDB_KEY = 'omdb-test-key'
 
 const CATEGORY_ORDER = { loved: 0, okay: 1, meh: 2 }
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,20}$/
+// public.mention_pattern() (20261202020000_friend_tagging.sql).
+export const MENTION_PATTERN = '(?<![A-Za-z0-9_])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])'
+export const MAX_MENTIONS = 10
 // public.report_cooldown() in 20261120000000_moderation_v2_reports.sql.
 export const REPORT_COOLDOWN_MS = 24 * 60 * 60 * 1000
 
@@ -114,7 +117,10 @@ export class FakeBackend {
     this.blend_members = [] // { blend_id, user_id, joined_at }
     this.blend_invites = [] // { id, blend_id, inviter_id, invitee_id, status, created_at, expires_at }
     this.rate_limit_events = [] // { user_id, kind, created_at }: only the rate limit trigger touches it
-    this.notifications = [] // { id, recipient_id, actor_id, type, review_id, comment_id, blend_invite_id, created_at, seen_at, read_at }
+    this.notifications = [] // { id, recipient_id, actor_id, type, review_id, comment_id, blend_invite_id, movie_id, created_at, seen_at, read_at }
+    // 20261202020000_friend_tagging.sql
+    this.mentions = [] // { id, author_id, mentioned_id, review_id, comment_id, handle, created_at, removed_at }
+    this.watched_with = [] // { user_id, movie_id, friend_id, created_at, removed_at }
     this.buckets = new Map()
     this.files = new Map()
     this.validTokens = new Set()
@@ -133,7 +139,7 @@ export class FakeBackend {
     this.clockBase = Date.now()
     this.closed = false // set after a test ends: late requests never answer
 
-    this.tmdb = { movies: [], people: [], trending: [], upcoming: [], recommendations: new Map(), providers: new Map(), down: false, failing: new Set() }
+    this.tmdb = { movies: [], people: [], trending: [], upcoming: [], recommendations: new Map(), providers: new Map(), videos: new Map(), down: false, failing: new Set() }
     // OMDb: payloads by IMDb id, plus switches for a dead service and a used-up daily limit.
     this.omdb = { ratings: new Map(), down: false, limitReached: false }
     this.seedCatalogMovies()
@@ -253,6 +259,12 @@ export class FakeBackend {
   // Where TMDb says a movie can be watched in the US: { flatrate, rent, buy, link } as TMDb sends them.
   setWatchProviders(tmdbId, us) {
     this.tmdb.providers.set(tmdbId, us)
+  }
+
+  // TMDb's video list for a movie (/movie/{id}/videos results), e.g.
+  // [{ key: 'abcdefghijk', site: 'YouTube', type: 'Trailer', official: true, iso_639_1: 'en', name: 'Official Trailer' }].
+  setTmdbVideos(tmdbId, results) {
+    this.tmdb.videos.set(tmdbId, results)
   }
 
   // An actor TMDb knows, with the movies (from addTmdbMovie) they appear in.
@@ -537,6 +549,8 @@ export class FakeBackend {
       for (const r of this.rankings) if (r.user_id === uid && r.position > old.position) r.position -= 1
     }
     this.deleteReviews((r) => r.user_id === uid && r.movie_id === movieId)
+    // rankings_drop_watched_with (deferred: only when the ranking is really gone).
+    this.watched_with = this.watched_with.filter((w) => !(w.user_id === uid && w.movie_id === movieId))
   }
 
   // Deletes reviews and, like the foreign keys do, their comments.
@@ -548,6 +562,7 @@ export class FakeBackend {
     // on delete cascade
     this.review_likes = this.review_likes.filter((l) => !gone.has(l.review_id))
     this.comment_likes = this.comment_likes.filter((l) => !goneComments.has(l.comment_id))
+    this.mentions = this.mentions.filter((m) => !gone.has(m.review_id))
   }
 
   // Port of is_moderator() in 20261119000000_moderation_hidden.sql.
@@ -768,6 +783,7 @@ export class FakeBackend {
     const comment = { id: this.id(), review_id: review.id, user_id: user.id, parent_id: parentId, body, created_at: stamp, updated_at: stamp, hidden_at: null, hidden_by: null, hidden_reason: null }
     this.review_comments.push(comment)
     this.onCommentInserted(comment)
+    this.syncMentions('review_comments', comment)
     return comment
   }
 
@@ -778,6 +794,7 @@ export class FakeBackend {
     const stamp = createdAt ?? this.now()
     const review = { id: this.id(), user_id: user.id, movie_id: tmdbId, body, is_spoiler: isSpoiler, created_at: stamp, updated_at: stamp, hidden_at: null, hidden_by: null, hidden_reason: null }
     this.reviews.push(review)
+    this.syncMentions('reviews', review)
     return review
   }
 
@@ -794,6 +811,7 @@ export class FakeBackend {
       review_id: targets.review_id ?? null,
       comment_id: targets.comment_id ?? null,
       blend_invite_id: targets.blend_invite_id ?? null,
+      movie_id: targets.movie_id ?? null,
       created_at: this.now(),
       seen_at: null,
       read_at: null,
@@ -850,8 +868,157 @@ export class FakeBackend {
     }
   }
 
+  // ---------------------------------------------------------------- friend tagging
+  // Ports of 20261202020000_friend_tagging.sql.
+
+  // mention_handles(): distinct handles, lowercased, in order of first appearance.
+  mentionHandles(body) {
+    const out = []
+    for (const m of String(body ?? '').matchAll(new RegExp(MENTION_PATTERN, 'g'))) {
+      const handle = m[1].toLowerCase()
+      if (!out.includes(handle)) out.push(handle)
+    }
+    return out
+  }
+
+  // sync_mentions (after insert or update of body on reviews / review_comments).
+  syncMentions(table, row) {
+    const reviewId = table === 'reviews' ? row.id : row.review_id
+    const commentId = table === 'reviews' ? null : row.id
+    const tokens = this.mentionHandles(row.body)
+    const onPost = (m) => m.review_id === reviewId && m.comment_id === commentId
+    // 20261202020100: a removed mention stays (tombstone), so removal is sticky.
+    this.mentions = this.mentions.filter((m) => !(onPost(m) && !m.removed_at && !tokens.includes(m.handle.toLowerCase())))
+    for (const tok of tokens) {
+      if (this.mentions.filter((m) => onPost(m) && !m.removed_at).length >= MAX_MENTIONS) break
+      if (this.mentions.some((m) => onPost(m) && m.handle.toLowerCase() === tok)) continue
+      const target = this.profiles.find((p) => p.username.toLowerCase() === tok)
+      if (!target || target.id === row.user_id || !this.areFriends(row.user_id, target.id)) continue
+      if (this.mentions.some((m) => onPost(m) && m.mentioned_id === target.id)) continue // unique index
+      const mention = { id: this.id(), author_id: row.user_id, mentioned_id: target.id, review_id: reviewId, comment_id: commentId, handle: target.username, created_at: this.now(), removed_at: null }
+      this.mentions.push(mention)
+      this.onMentionInserted(mention)
+    }
+  }
+
+  // notify_on_mention (after insert on mentions), with the unique index
+  // notifications_one_mention_idx.
+  onMentionInserted(m) {
+    if (m.mentioned_id === m.author_id) return
+    if (m.comment_id !== null && this.notifications.some((n) => n.recipient_id === m.mentioned_id && n.comment_id === m.comment_id && (n.type === 'comment' || n.type === 'reply'))) return
+    if (this.notifications.some((n) => n.type === 'mention' && n.recipient_id === m.mentioned_id && n.review_id === m.review_id && n.comment_id === m.comment_id)) return
+    this.addNotification(m.mentioned_id, m.author_id, 'mention', { review_id: m.review_id, comment_id: m.comment_id })
+  }
+
+  // get_mentions(p_review_ids, p_comment_ids).
+  getMentions(uid, reviewIds = [], commentIds = []) {
+    if ((reviewIds ?? []).length > 100 || (commentIds ?? []).length > 100) throw pgError('too_many_ids', '22023')
+    return this.mentions
+      .filter((m) => !m.removed_at)
+      .filter((m) => this.areFriends(m.author_id, m.mentioned_id)) // 20261202020100: unfriended = not linked
+      .filter((m) => (m.comment_id === null ? (reviewIds ?? []).includes(m.review_id) : (commentIds ?? []).includes(m.comment_id)))
+      .filter((m) => {
+        const review = this.reviews.find((r) => r.id === m.review_id)
+        if (!review || !this.reviewVisible(uid, review)) return false
+        if (m.comment_id === null) return true
+        const comment = this.review_comments.find((c) => c.id === m.comment_id)
+        return Boolean(comment) && this.canSeeHidden(uid, comment)
+      })
+      .map((m) => ({ review_id: m.review_id, comment_id: m.comment_id, user_id: m.mentioned_id, username: this.profiles.find((p) => p.id === m.mentioned_id)?.username ?? null, handle: m.handle }))
+  }
+
+  watchedWithOf(uid, movieId) {
+    return this.watched_with
+      .filter((w) => w.user_id === uid && w.movie_id === movieId && !w.removed_at)
+      .map((w) => ({ user_id: w.friend_id, username: this.profiles.find((p) => p.id === w.friend_id)?.username ?? null }))
+  }
+
+  // get_watched_with(p_movie_id).
+  getWatchedWith(uid, movieId) {
+    if (!uid) return []
+    return this.watchedWithOf(uid, movieId)
+  }
+
+  // set_watched_with(p_movie_id, p_user_ids).
+  setWatchedWith(uid, movieId, userIds) {
+    if (!uid) throw pgError('not_signed_in', '28000')
+    const wanted = [...new Set((userIds ?? []).filter(Boolean))]
+    if (wanted.length > MAX_MENTIONS) throw pgError('too_many_tags', '22023')
+    if (wanted.includes(uid)) throw pgError('cannot_tag_self', '22023')
+    if (!this.rankings.some((r) => r.user_id === uid && r.movie_id === movieId)) throw pgError('not_ranked', 'P0002')
+    const has = (id) => this.watched_with.some((w) => w.user_id === uid && w.movie_id === movieId && w.friend_id === id)
+    if (wanted.some((id) => !has(id) && !this.areFriends(uid, id))) throw pgError('not_friends', '42501')
+    this.watched_with = this.watched_with.filter((w) => !(w.user_id === uid && w.movie_id === movieId && !w.removed_at && !wanted.includes(w.friend_id)))
+    for (const id of wanted) {
+      if (has(id)) continue
+      const row = { user_id: uid, movie_id: movieId, friend_id: id, created_at: this.now(), removed_at: null }
+      this.watched_with.push(row)
+      // notify_on_watched_with + notifications_one_watched_with_idx
+      if (!this.notifications.some((n) => n.type === 'watched_with' && n.recipient_id === id && n.actor_id === uid && n.movie_id === movieId)) {
+        this.addNotification(id, uid, 'watched_with', { movie_id: movieId })
+      }
+    }
+    return this.watchedWithOf(uid, movieId)
+  }
+
+  removeMyMention(uid, reviewId, commentId = null) {
+    if (!uid) throw pgError('not_signed_in', '28000')
+    const hit = this.mentions.filter((m) => m.mentioned_id === uid && m.review_id === reviewId && m.comment_id === (commentId ?? null) && !m.removed_at)
+    for (const m of hit) m.removed_at = this.now()
+    return hit.length > 0
+  }
+
+  removeMyWatchedWith(uid, userId, movieId) {
+    if (!uid) throw pgError('not_signed_in', '28000')
+    const hit = this.watched_with.filter((w) => w.friend_id === uid && w.user_id === userId && w.movie_id === movieId && !w.removed_at)
+    for (const w of hit) w.removed_at = this.now()
+    return hit.length > 0
+  }
+
+  // remove_tag / restore_tag (20261202020100): by notification id, recipient only.
+  setTagRemoved(uid, notificationId, removed) {
+    if (!uid) throw pgError('not_signed_in', '28000')
+    const n = this.notifications.find((x) => x.id === notificationId && x.recipient_id === uid)
+    if (!n) return false
+    let hit = []
+    if (n.type === 'mention') {
+      hit = this.mentions.filter((m) => m.mentioned_id === uid && m.review_id === n.review_id && m.comment_id === n.comment_id && Boolean(m.removed_at) !== removed)
+      if (!removed) {
+        hit = hit.filter((m) => {
+          const post = m.comment_id === null ? this.reviews.find((r) => r.id === m.review_id) : this.review_comments.find((c) => c.id === m.comment_id)
+          return Boolean(post) && this.mentionHandles(post.body).includes(m.handle.toLowerCase())
+        })
+      }
+    } else if (n.type === 'watched_with') {
+      hit = this.watched_with.filter((w) => w.friend_id === uid && w.user_id === n.actor_id && w.movie_id === n.movie_id && Boolean(w.removed_at) !== removed)
+      if (!removed) hit = hit.filter((w) => this.rankings.some((r) => r.user_id === w.user_id && r.movie_id === w.movie_id))
+    }
+    const stamp = removed ? this.now() : null
+    for (const row of hit) row.removed_at = stamp
+    return hit.length > 0
+  }
+
+  // The tagger's review of a watched-with movie, when the viewer may see it.
+  watchedWithReview(uid, n) {
+    return this.reviews.find((r) => r.user_id === n.actor_id && r.movie_id === n.movie_id && !r.hidden_at && this.canView(uid, r.user_id)) ?? null
+  }
+
   // notification_available: the one place that says whether a target can still be opened.
   notificationAvailable(uid, n) {
+    if (n.type === 'mention') {
+      const m = this.mentions.find((x) => x.mentioned_id === n.recipient_id && x.review_id === n.review_id && x.comment_id === n.comment_id && !x.removed_at)
+      const review = m && this.reviews.find((r) => r.id === m.review_id)
+      if (!review || !this.canView(uid, review.user_id) || review.hidden_at) return false
+      if (!this.areFriends(m.author_id, m.mentioned_id)) return false
+      if (m.comment_id === null) return true
+      const comment = this.review_comments.find((c) => c.id === m.comment_id)
+      return Boolean(comment) && !comment.hidden_at
+    }
+    if (n.type === 'watched_with') {
+      return this.watched_with.some((w) => w.user_id === n.actor_id && w.friend_id === n.recipient_id && w.movie_id === n.movie_id && !w.removed_at)
+        && this.rankings.some((r) => r.user_id === n.actor_id && r.movie_id === n.movie_id)
+        && this.areFriends(n.actor_id, n.recipient_id)
+    }
     if (n.type === 'comment' || n.type === 'reply') {
       const comment = this.review_comments.find((c) => c.id === n.comment_id && c.review_id === n.review_id)
       const review = comment && this.reviews.find((r) => r.id === comment.review_id)
@@ -877,6 +1044,8 @@ export class FakeBackend {
     const take = Math.max(1, Math.min(limit ?? 30, 100))
     return this.notifications
       .filter((n) => n.recipient_id === uid)
+      // 20261202020000: mentions / watched-with tags that aren't available are left out.
+      .filter((n) => (n.type !== 'mention' && n.type !== 'watched_with') || this.notificationAvailable(uid, n))
       .sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? 1 : -1) : a.created_at < b.created_at ? 1 : -1))
       .slice(0, take)
       .map((n) => {
@@ -884,6 +1053,26 @@ export class FakeBackend {
         const comment = this.review_comments.find((c) => c.id === n.comment_id)
         const visible = Boolean(review) && this.canView(uid, review.user_id) && this.canSeeHidden(uid, review)
         const available = this.notificationAvailable(uid, n)
+        if (n.type === 'watched_with') {
+          const theirs = available ? this.watchedWithReview(uid, n) : null
+          return {
+            id: n.id,
+            type: n.type,
+            created_at: n.created_at,
+            seen_at: n.seen_at,
+            read_at: n.read_at,
+            actor_username: this.profiles.find((p) => p.id === n.actor_id)?.username ?? null,
+            review_id: theirs?.id ?? null,
+            comment_id: null,
+            review_author_username: available ? this.profiles.find((p) => p.id === n.actor_id)?.username ?? null : null,
+            movie_title: available ? this.movies.find((m) => m.tmdb_id === n.movie_id)?.title ?? null : null,
+            preview: null,
+            available,
+          }
+        }
+        const mentionPreview = n.type === 'mention' && available
+          ? n.comment_id ? [...comment.body].slice(0, 120).join('') : review.is_spoiler ? null : [...review.body].slice(0, 120).join('')
+          : undefined
         return {
           id: n.id,
           type: n.type,
@@ -896,7 +1085,7 @@ export class FakeBackend {
           review_author_username: visible ? this.profiles.find((p) => p.id === review.user_id)?.username ?? null : null,
           movie_title: visible ? this.movies.find((m) => m.tmdb_id === review.movie_id)?.title ?? null : null,
           // content_hidden shows the moderator's reason; everything else the comment text.
-          preview: !available
+          preview: mentionPreview !== undefined ? mentionPreview : !available
             ? null
             : n.type === 'content_hidden'
               ? (comment ?? review)?.hidden_reason ?? null
@@ -913,6 +1102,16 @@ export class FakeBackend {
     const stamp = this.now()
     n.read_at ??= stamp
     n.seen_at ??= stamp
+    if (n.type === 'watched_with') {
+      const available = this.notificationAvailable(uid, n)
+      return [{
+        available,
+        type: n.type,
+        review_id: available ? this.watchedWithReview(uid, n)?.id ?? null : null,
+        comment_id: null,
+        review_author_username: available ? this.profiles.find((p) => p.id === n.actor_id)?.username ?? null : null,
+      }]
+    }
     const review = this.reviews.find((r) => r.id === n.review_id)
     const visible = Boolean(review) && this.canView(uid, review.user_id) && this.canSeeHidden(uid, review)
     return [{
@@ -1433,7 +1632,19 @@ export class FakeBackend {
     if (providers) {
       const id = Number(providers[1])
       if (t.failing.has(id)) return jsonResponse(500, { status_message: 'Boom' })
+      // Like TMDb, an id it doesn't know is a 404.
+      const known = t.providers.has(id) || t.movies.some((m) => m.id === id) || MOVIES.some((m) => m.tmdb_id === id)
+      if (!known) return jsonResponse(404, { status_message: 'The resource you requested could not be found.' })
       return jsonResponse(200, { id, results: t.providers.has(id) ? { US: t.providers.get(id) } : {} })
+    }
+
+    const videos = /^\/movie\/(\d+)\/videos$/.exec(path)
+    if (videos) {
+      const id = Number(videos[1])
+      if (t.failing.has(id)) return jsonResponse(500, { status_message: 'Boom' })
+      const known = t.movies.some((m) => m.id === id) || MOVIES.some((m) => m.tmdb_id === id) || t.videos.has(id)
+      if (!known) return jsonResponse(404, { status_message: 'The resource you requested could not be found.' })
+      return jsonResponse(200, { id, results: t.videos.get(id) ?? [] })
     }
 
     const details = /^\/movie\/(\d+)$/.exec(path)
@@ -1558,6 +1769,24 @@ class FakeClient {
           return { data: null, error: null }
         case 'get_review_comments':
           return { data: b.getReviewComments(uid, args.p_review_id), error: null }
+        case 'get_mentions':
+          return { data: b.getMentions(uid, args.p_review_ids ?? [], args.p_comment_ids ?? []), error: null }
+        case 'get_watched_with':
+          if (!uid) return { data: null, error: pgError('permission denied for function get_watched_with', '42501') }
+          return { data: b.getWatchedWith(uid, args.p_movie_id), error: null }
+        case 'set_watched_with':
+          if (!uid) return { data: null, error: pgError('permission denied for function set_watched_with', '42501') }
+          return { data: b.setWatchedWith(uid, args.p_movie_id, args.p_user_ids), error: null }
+        case 'remove_tag':
+        case 'restore_tag':
+          if (!uid) return { data: null, error: pgError(`permission denied for function ${name}`, '42501') }
+          return { data: b.setTagRemoved(uid, args.p_notification_id, name === 'remove_tag'), error: null }
+        case 'remove_my_mention':
+          if (!uid) return { data: null, error: pgError('permission denied for function remove_my_mention', '42501') }
+          return { data: b.removeMyMention(uid, args.p_review_id, args.p_comment_id ?? null), error: null }
+        case 'remove_my_watched_with':
+          if (!uid) return { data: null, error: pgError('permission denied for function remove_my_watched_with', '42501') }
+          return { data: b.removeMyWatchedWith(uid, args.p_user_id, args.p_movie_id), error: null }
         case 'get_popular_upcoming':
           return { data: b.getPopularUpcoming(args.p_limit ?? 50), error: null }
         case 'get_leaderboard':
@@ -1737,6 +1966,9 @@ const GRANTS = {
   rate_limit_events: { anon: [], authenticated: [] },
   // 20261117000000_notifications.sql: read yours, and update (only seen_at / read_at).
   notifications: { anon: [], authenticated: ['select', 'update'] },
+  // 20261202020000_friend_tagging.sql: read only; the triggers and functions write.
+  mentions: { anon: [], authenticated: ['select'] },
+  watched_with: { anon: [], authenticated: ['select'] },
 }
 
 // The profiles update grant (init migration; 20261119000000 deliberately leaves is_moderator out).
@@ -1838,6 +2070,17 @@ class Query {
       case 'blend_members': return b.isBlendMember(ctx.uid, row.blend_id)
       case 'blend_invites': return ctx.uid !== null && (row.inviter_id === ctx.uid || row.invitee_id === ctx.uid)
       case 'notifications': return ctx.uid !== null && row.recipient_id === ctx.uid
+      case 'mentions': {
+        if (ctx.uid === null) return false
+        if (row.author_id === ctx.uid) return true
+        if (row.mentioned_id !== ctx.uid || row.removed_at) return false
+        const review = b.reviews.find((r) => r.id === row.review_id)
+        if (!review || review.hidden_at || !b.reviewVisible(ctx.uid, review)) return false
+        if (row.comment_id === null) return true
+        const comment = b.review_comments.find((c) => c.id === row.comment_id)
+        return Boolean(comment) && !comment.hidden_at
+      }
+      case 'watched_with': return ctx.uid !== null && (row.user_id === ctx.uid || row.friend_id === ctx.uid)
       case 'movies': return true
       case 'movie_ratings': return false // only the service role (handled above) reads it
       default: throw new Error(`fake: no RLS policy for table ${this.table}`)
@@ -1987,6 +2230,8 @@ class Query {
       if (this.table === 'friendships') for (const row of hit) b.onFriendshipChanged(row)
       if (this.table === 'reviews' || this.table === 'review_comments') {
         for (const row of hit) row.updated_at = b.now()
+        // sync_mentions: after update of body (even unchanged).
+        if ('body' in this.patch) for (const row of hit) b.syncMentions(this.table, row)
       }
       return out(hit)
     }
@@ -2008,10 +2253,13 @@ class Query {
       if (this.table === 'reviews') {
         const gone = new Set(hit.map((r) => r.id))
         b.review_comments = b.review_comments.filter((c) => !gone.has(c.review_id))
+        b.mentions = b.mentions.filter((m) => !gone.has(m.review_id))
       }
       if (this.table === 'review_comments') {
         const gone = new Set(hit.map((c) => c.id))
+        const replies = new Set(b.review_comments.filter((c) => gone.has(c.parent_id)).map((c) => c.id))
         b.review_comments = b.review_comments.filter((c) => !gone.has(c.parent_id))
+        b.mentions = b.mentions.filter((m) => !gone.has(m.comment_id) && !replies.has(m.comment_id))
       }
       return out(hit)
     }
@@ -2027,6 +2275,7 @@ class Query {
       const saved = { id: b.id(), user_id: row.user_id, movie_id: row.movie_id, body: row.body, is_spoiler: row.is_spoiler ?? false, created_at: stamp, updated_at: stamp, hidden_at: null, hidden_by: null, hidden_reason: null }
       this.checkReviews([saved])
       b.reviews.push(saved)
+      b.syncMentions('reviews', saved)
       return out([saved])
     }
 
@@ -2050,7 +2299,8 @@ class Query {
       }
       saved.created_at = saved.updated_at = b.now()
       b.review_comments.push(saved)
-      b.onCommentInserted(saved)
+      b.onCommentInserted(saved) // review_comments_notify runs before review_comments_sync_mentions (name order)
+      b.syncMentions('review_comments', saved)
       return out([saved])
     }
 

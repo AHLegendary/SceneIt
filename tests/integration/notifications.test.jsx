@@ -478,3 +478,57 @@ describe('Movie Blend invite notifications', () => {
     expect(window.location.hash).toBe('#/home')
   })
 })
+
+describe('friend tagging notifications', () => {
+  beforeEach(() => {
+    backend.addFriendship(bob, alice)
+  })
+
+  it('a mention in a review: one row, its preview, and the link to the review', async () => {
+    backend.seedList(bob, [DUNE.id])
+    const theirs = backend.addReview(bob, DUNE.id, { body: 'With @Alice_99 tonight' })
+    backend.syncMentions('reviews', theirs) // an unchanged re-save adds nothing
+    const { user } = await open()
+    const panel = await openPanel(user)
+    const rows = rowsOf(panel)
+    expect(rows).toHaveLength(1)
+    expect(rows[0].textContent).toContain(`bob mentioned you in a review of ${DUNE.title}`)
+    expect(rows[0].textContent).toContain('With @Alice_99 tonight')
+    await user.click(rows[0])
+    await waitFor(() => expect(window.location.hash).toBe(`#/u/bob/review/${theirs.id}`))
+  })
+
+  it('a spoiler review mention shows no preview', async () => {
+    backend.seedList(bob, [DUNE.id])
+    backend.addReview(bob, DUNE.id, { body: 'The ending! @Alice_99', isSpoiler: true })
+    const { user } = await open()
+    const panel = await openPanel(user)
+    expect(rowsOf(panel)[0].textContent).not.toContain('The ending')
+  })
+
+  it('watched with and no review: links to their profile; untagging removes the row', async () => {
+    backend.seedList(bob, [DUNE.id])
+    backend.setWatchedWith(bob.id, DUNE.tmdb_id, [alice.id])
+    backend.setWatchedWith(bob.id, DUNE.tmdb_id, [alice.id]) // retry: no duplicate
+    const { user } = await open()
+    await waitFor(() => expect(badgeText()).toBe('1'))
+    const panel = await openPanel(user)
+    const tag = row(panel, new RegExp(`bob tagged you as watching ${DUNE.title} with them`))
+    await user.click(tag)
+    await waitFor(() => expect(window.location.hash).toBe('#/u/bob'))
+
+    backend.setWatchedWith(bob.id, DUNE.tmdb_id, [])
+    expect(backend.getNotifications(alice.id).filter((n) => n.type === 'watched_with')).toEqual([])
+  })
+
+  it('a tag on content that is now gone says so instead of opening it', async () => {
+    backend.seedList(bob, [DUNE.id])
+    const theirs = backend.addReview(bob, DUNE.id, { body: 'With @Alice_99' })
+    const { user } = await open()
+    const panel = await openPanel(user)
+    backend.reviews = backend.reviews.filter((r) => r.id !== theirs.id)
+    backend.mentions = []
+    await user.click(rowsOf(panel)[0])
+    expect(await screen.findByText(GONE_REVIEW)).toBeTruthy()
+  })
+})

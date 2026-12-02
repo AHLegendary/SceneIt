@@ -391,7 +391,7 @@ describe('going back to the feed', () => {
     const { user } = await open()
     await waitFor(() => expect(cards()).toHaveLength(20))
     await user.click(within(cards()[0]).getByRole('link', { name: '0 comments. Open the discussion' }))
-    await user.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'First!')
+    await user.type(await screen.findByRole('combobox', { name: 'Add a comment' }), 'First!')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
     await screen.findByText('First!', { selector: '.comment__body' })
 
@@ -538,5 +538,27 @@ describe('hearts on comments and replies', () => {
 
     await waitFor(() => expect(backend.comment_likes).toHaveLength(2))
     expect(screen.getByRole('button', { name: /^Unlike comment by cara/ }).textContent).toBe('1')
+  })
+})
+
+describe('friend tagging in the feed', () => {
+  it('draws tagged friends as links and leaves other @words as text', async () => {
+    backend.addFriendship(bob, cara)
+    review(bob, A, 'Saw it with @cara and @nobody')
+    await open()
+    const link = await screen.findByRole('link', { name: '@cara' })
+    expect(link.getAttribute('href')).toBe('#/u/cara')
+    expect(bodies()).toEqual(['Saw it with @cara and @nobody'])
+    expect(screen.queryByRole('link', { name: '@nobody' })).toBeNull()
+  })
+
+  it('loads the links of a whole page in one request', async () => {
+    backend.addFriendship(bob, cara)
+    review(bob, A, 'one @cara')
+    review(cara, B, 'two @bob')
+    review(bob, C, 'no tags')
+    await open()
+    await screen.findByRole('link', { name: '@bob' })
+    expect(backend.callsTo('rpc:get_mentions')).toHaveLength(1)
   })
 })

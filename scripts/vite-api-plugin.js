@@ -4,7 +4,9 @@
 //
 // It mimics the parts of Vercel's Node runtime our handlers use:
 //   * file routing: /api/movies/search -> api/movies/search.js,
-//     /api/movies/27205 -> api/movies/[id].js with req.query.id = '27205'
+//     /api/movies/27205 -> api/movies/[id].js with req.query.id = '27205',
+//     and catch-alls: /api/movies/search -> api/movies/[...path].js with
+//     req.query.path = ['search'] (used when no exact or [param] match exists)
 //   * req.query, req.body (JSON), res.status(), res.json()
 //   * server-only env vars from .env (TMDB_READ_TOKEN, SUPABASE_SECRET_KEY...)
 
@@ -26,16 +28,27 @@ export function resolveRoute(urlPath, apiDir = API_DIR) {
     const last = i === segments.length - 1
     const entries = existsSync(dir) ? readdirSync(dir) : []
     const dynamic = (ext) => entries.find((e) => /^\[\w+\]/.test(e) && e.endsWith(ext))
+    // [...name].js catches this segment and everything after it.
+    const catchAll = entries.find((e) => /^\[\.\.\.\w+\]\.js$/.test(e))
+    const rest = () => segments.slice(i).map(decodeURIComponent)
     if (last) {
       const exact = entries.includes(`${segment}.js`) ? `${segment}.js` : null
       const match = exact || dynamic('].js')
-      if (!match) return null
+      if (!match) {
+        if (!catchAll) return null
+        params[catchAll.slice(4, -4)] = rest()
+        return { file: path.join(dir, catchAll), params }
+      }
       if (!exact) params[match.slice(1, -4)] = segment
       return { file: path.join(dir, match), params }
     }
     const exactDir = entries.includes(segment) && statSync(path.join(dir, segment)).isDirectory() ? segment : null
     const match = exactDir || dynamic(']')
-    if (!match) return null
+    if (!match) {
+      if (!catchAll) return null
+      params[catchAll.slice(4, -4)] = rest()
+      return { file: path.join(dir, catchAll), params }
+    }
     if (!exactDir) params[match.slice(1, -1)] = segment
     dir = path.join(dir, match)
   }

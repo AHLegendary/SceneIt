@@ -1,4 +1,4 @@
-import { tmdbFetch } from '../_lib/tmdb.js';
+import { tmdbFetch } from '../tmdb.js';
 
 // GET /api/movies/providers?id=27205
 //

@@ -869,7 +869,12 @@ describe('GET /api/movies/providers?id=', () => {
   })
 
   it('gives empty lists when no US option exists', async () => {
+    backend.addTmdbMovie({ id: 980011, title: 'Nowhere In The US' })
     expect((await watch(980011)).body).toEqual({ link: null, stream: [], rent: [], buy: [] })
+  })
+
+  it('says 404 for a movie TMDb doesn\'t know', async () => {
+    expect((await watch(989999)).status).toBe(404)
   })
 
   it('rejects a bad id and other methods', async () => {

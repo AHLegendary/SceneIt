@@ -1,0 +1,113 @@
+/* Trailer player (components/TrailerPlayer.jsx). Anchored over the row it
+   was opened from on wide screens, a centered dialog otherwise. The video
+   area is always 16:9; the YouTube player draws its own controls. */
+.trailer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120; /* above the details panel */
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(3 8 16 / 0.55);
+}
+.trailer-layer--anchored { display: block; padding: 0; background: rgb(3 8 16 / 0.42); }
+.trailer {
+  width: min(880px, 100%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #07111d;
+  border: 1px solid rgb(166 240 255 / 0.75);
+  box-shadow:
+    0 0 0 1px rgb(140 240 255 / 0.35),
+    0 0 26px rgb(60 215 255 / 0.45),
+    0 24px 60px rgb(0 0 0 / 0.6);
+  animation: trailer-in 0.2s var(--ease, ease-out);
+}
+.trailer--anchored { position: fixed; }
+@keyframes trailer-in { from { opacity: 0; transform: scale(0.97); } }
+.trailer__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 12px 10px 20px;
+  background: linear-gradient(180deg, rgb(14 30 48 / 0.95), rgb(7 17 29 / 0.95));
+}
+.trailer__heading { flex: 1; min-width: 0; }
+.trailer__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trailer__meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-3, #9aa7b8); }
+.trailer__close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+.trailer__close:hover { border-color: #65d2f5; color: #65d2f5; }
+.trailer__close:focus-visible { outline: 2px solid #65d2f5; outline-offset: 2px; }
+.trailer__frame { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.trailer__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+.trailer__fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  color: var(--ink-2, #cbd5e1);
+  font-size: 15px;
+}
+.trailer__fallback p { margin: 0; max-width: 32em; }
+.trailer__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 8px 16px 8px 20px;
+  font-size: 12.5px;
+  color: var(--ink-3, #9aa7b8);
+}
+.trailer__note { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.trailer__note-icon { width: 16px; height: 16px; flex: none; }
+.trailer__external {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #65d2f5;
+  text-decoration: none;
+}
+.trailer__external:hover { text-decoration: underline; }
+.trailer__external:focus-visible { outline: 2px solid #65d2f5; outline-offset: 2px; border-radius: 4px; }
+
+@media (max-width: 759px) {
+  .trailer-layer { padding: 10px; }
+  .trailer { border-radius: 14px; }
+  .trailer__title { font-size: 16px; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .trailer { animation: none; }
+}
+
+/* "Watch trailer" in the details panel, and why it's off when it is */
+.glass__trailer-note { font-size: 12.5px; color: var(--ink-3, #9aa7b8); }

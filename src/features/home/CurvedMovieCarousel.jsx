@@ -1,5 +1,6 @@
 import { Children } from 'react'
 import Icon from '../../components/Icon.jsx'
+import { usePrefetchTrailersWhenVisible, useTrailerPlayer } from '../../lib/useTrailer.js'
 import { GlassSkeleton } from './GlassMovieCard.jsx'
 import useCurvedRail from './useCurvedRail.js'
 
@@ -50,6 +51,9 @@ export default function CurvedMovieCarousel({ title, icon, meta, seeAll, onSeeAl
 function CurvedRail({ label, children }) {
   const count = Children.count(children)
   const { railRef, canPrev, canNext, scrollByPage } = useCurvedRail(count)
+  // Trailer availability for the whole row in one request once it's on screen.
+  const tmdbIds = Children.toArray(children).map((child) => child.props?.movie?.tmdb_id ?? null)
+  usePrefetchTrailersWhenVisible(railRef, tmdbIds, useTrailerPlayer().enabled)
   return (
     <div className="ch-stage">
       <div className="ch-rail" ref={railRef}>

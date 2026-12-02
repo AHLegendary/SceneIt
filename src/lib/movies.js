@@ -5,7 +5,10 @@ async function getJson(url, options) {
   const response = await (options ? fetch(url, options) : fetch(url));
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(body.error || 'Something went wrong, try again later.');
+    const error = new Error(body.error || 'Something went wrong, try again later.');
+    // Lets the UI tell "temporarily unavailable" (503) from other failures.
+    error.status = response.status;
+    throw error;
   }
   return body;
 }
