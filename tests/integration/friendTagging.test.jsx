@@ -51,8 +51,8 @@ async function rankMovie(user, movie) {
   await screen.findByRole('heading', { name: `Add a review of ${movie.title}?` })
 }
 
-const reviewBox = (movie = A) => screen.findByRole('textbox', { name: `Your review of ${movie.title}` })
-const withBox = () => screen.getByRole('textbox', { name: /Watched with/ })
+const reviewBox = (movie = A) => screen.findByRole('combobox', { name: `Your review of ${movie.title}` })
+const withBox = () => screen.getByRole('combobox', { name: /Watched with/ })
 const options = () => screen.queryAllByRole('option').map((o) => o.querySelector('.mention-pop__name').textContent)
 const tmdb = (movie) => movie.tmdb_id
 const mentionsOf = (user) => backend.mentions.filter((m) => m.author_id === user.id).map((m) => backend.profileOf({ id: m.mentioned_id })?.username ?? m.handle)
@@ -347,7 +347,7 @@ describe('mentions in comments and replies', () => {
 
   it('the comment box has the autocomplete and the posted comment links the friend', async () => {
     const { user } = await open(`#/u/nina/review/${review.id}`)
-    const box = await screen.findByRole('textbox', { name: 'Add a comment' })
+    const box = await screen.findByRole('combobox', { name: 'Add a comment' })
     await user.type(box, 'Same, ask @ar')
     await waitFor(() => expect(options()).toEqual(['arni']))
     await user.keyboard('{Enter}')
@@ -361,7 +361,7 @@ describe('mentions in comments and replies', () => {
 
   it('mentioning the review author in a comment notifies them once (as a comment)', async () => {
     const { user } = await open(`#/u/nina/review/${review.id}`)
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Add a comment' }), { target: { value: 'Right, @nina?' } })
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Add a comment' }), { target: { value: 'Right, @nina?' } })
     await user.click(screen.getByRole('button', { name: 'Comment' }))
     await screen.findByRole('article', { name: 'Comment by Alice_99' })
     expect(notes(nina).map((n) => n.type)).toEqual(['comment'])
@@ -371,7 +371,7 @@ describe('mentions in comments and replies', () => {
     const top = backend.addComment(arni, review, { body: 'Top comment' })
     const { user } = await open(`#/u/nina/review/${review.id}`)
     await user.click(await screen.findByRole('button', { name: 'Reply to arni' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Reply to arni' }), { target: { value: '@arni agreed' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Reply to arni' }), { target: { value: '@arni agreed' } })
     await user.click(screen.getByRole('button', { name: 'Reply' }))
     await waitFor(() => expect(backend.review_comments.filter((c) => c.parent_id === top.id)).toHaveLength(1))
     expect(notes(arni).map((n) => n.type)).toEqual(['reply'])
@@ -396,7 +396,7 @@ describe('mentions in comments and replies', () => {
     await within(article).findByRole('link', { name: '@arni' })
 
     await user.click(within(article).getByRole('button', { name: 'Edit comment by Alice_99' }))
-    const edit = screen.getByRole('textbox', { name: 'Edit your comment' })
+    const edit = screen.getByRole('combobox', { name: 'Edit your comment' })
     fireEvent.change(edit, { target: { value: 'with nobody' } })
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(within(article).queryByRole('link', { name: '@arni' })).toBeNull())
@@ -425,5 +425,95 @@ describe('mentions in comments and replies', () => {
     expect(backend.getMentions(zed.id, [], [mine.id])).toEqual([])
     backend.syncMentions('review_comments', { ...mine, body: 'with @arni!' })
     expect(backend.getMentions(zed.id, [], [mine.id])).toEqual([])
+  })
+})
+
+describe('fixes from independent QA', () => {
+  let review
+  beforeEach(() => {
+    backend.seedList(alice, [DUNE.id])
+    review = backend.addReview(alice, DUNE.id, { body: 'With @nina' })
+  })
+  const bellRows = () => [...document.querySelectorAll('.notif__row')]
+  const openBell = async (user) => {
+    await user.click(screen.getByRole('button', { name: /^Notifications/ }))
+    return within(await screen.findByRole('region', { name: 'Notifications' }))
+  }
+
+  it('removing yourself sticks when the author edits the @name out and back in', async () => {
+    const n = notes(nina, 'mention')[0]
+    expect(backend.setTagRemoved(nina.id, n.id, true)).toBe(true)
+    const row = backend.reviews.find((r) => r.id === review.id)
+    row.body = 'With nobody'
+    backend.syncMentions('reviews', row)
+    row.body = 'With @nina again'
+    backend.syncMentions('reviews', row)
+    expect(backend.mentions).toMatchObject([{ mentioned_id: nina.id }])
+    expect(backend.mentions[0].removed_at).not.toBeNull()
+    expect(notes(nina, 'mention')).toHaveLength(1) // no new notification
+    expect(backend.getNotifications(nina.id).filter((x) => x.type === 'mention')).toEqual([])
+    expect(backend.getMentions(zed.id, [review.id], [])).toEqual([])
+  })
+
+  it('unfriending stops the link and the notification, like watched-with; re-friending restores them', async () => {
+    backend.friendships = backend.friendships.filter((f) => f.requester_id !== nina.id)
+    expect(backend.getMentions(zed.id, [review.id], [])).toEqual([])
+    expect(backend.getNotifications(nina.id).filter((x) => x.type === 'mention')).toEqual([])
+    await open(`#/u/Alice_99/review/${review.id}`, zed)
+    await screen.findByText('With @nina')
+    expect(screen.queryByRole('link', { name: '@nina' })).toBeNull()
+    backend.addFriendship(nina, alice)
+    expect(backend.getMentions(zed.id, [review.id], [])).toHaveLength(1)
+  })
+
+  it('the tagged person reads their mention row directly only while the post is visible', async () => {
+    await open('#/home', nina)
+    const { supabase } = await import('../../src/lib/supabase.js')
+    expect((await supabase.from('mentions').select('*')).data).toHaveLength(1)
+    backend.reviews.find((r) => r.id === review.id).hidden_at = new Date().toISOString()
+    expect((await supabase.from('mentions').select('*')).data).toEqual([])
+  })
+
+  it('"Remove tag" in the bell takes you off the review, with Undo', async () => {
+    const { user } = await open('#/home', nina)
+    const panel = await openBell(user)
+    await user.click(panel.getByRole('button', { name: 'Remove my tag from this review' }))
+    expect(await panel.findByText('You removed your tag.')).toBeTruthy()
+    expect(backend.mentions[0].removed_at).not.toBeNull()
+    expect(backend.getMentions(zed.id, [review.id], [])).toEqual([])
+
+    await user.click(panel.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(backend.mentions[0].removed_at).toBeNull())
+    expect(bellRows().some((r) => r.textContent.includes('mentioned you in a review'))).toBe(true)
+  })
+
+  it('"Remove tag" works for watched-with too, and nobody else can use it', async () => {
+    backend.setWatchedWith(alice.id, tmdb(DUNE), [nina.id])
+    const n = notes(nina, 'watched_with')[0]
+    expect(backend.setTagRemoved(zed.id, n.id, true)).toBe(false)
+    const { user } = await open('#/home', nina)
+    const panel = await openBell(user)
+    await user.click(panel.getByRole('button', { name: 'Remove my watched-with tag from Alice_99' }))
+    await panel.findByText('You removed your tag.')
+    expect(backend.watched_with[0].removed_at).not.toBeNull()
+    expect(backend.watchedWithOf(alice.id, tmdb(DUNE))).toEqual([])
+  })
+
+})
+
+describe('accessibility', () => {
+  it('the review box is an ARIA combobox that says when its list is open', async () => {
+    const { user } = await open()
+    await rankMovie(user, A)
+    const box = await reviewBox()
+    expect(box.getAttribute('role')).toBe('combobox')
+    expect(box.getAttribute('aria-expanded')).toBe('false')
+    const listId = box.getAttribute('aria-controls')
+    expect(document.getElementById(listId)?.getAttribute('role')).toBe('listbox')
+    await user.type(box, '@')
+    await screen.findByRole('listbox', { name: 'Friends to tag' })
+    expect(box.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByRole('listbox', { name: 'Friends to tag' }).id).toBe(listId)
+    expect(withBox().getAttribute('role')).toBe('combobox')
   })
 })

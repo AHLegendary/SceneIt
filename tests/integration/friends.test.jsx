@@ -443,7 +443,7 @@ describe('friends as tag suggestions', () => {
     backend.addFriendship(bob, alice)
     backend.addFriendship(cara, alice, 'pending')
     const { user } = await open({ hash: `#/u/Alice_99/review/${review.id}` })
-    const box = await screen.findByRole('textbox', { name: 'Add a comment' })
+    const box = await screen.findByRole('combobox', { name: 'Add a comment' })
     await user.type(box, '@')
     await waitFor(() => expect(screen.getAllByRole('option').map((o) => o.querySelector('.mention-pop__name').textContent)).toEqual(['bob']))
   })

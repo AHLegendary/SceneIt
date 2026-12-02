@@ -391,7 +391,7 @@ describe('going back to the feed', () => {
     const { user } = await open()
     await waitFor(() => expect(cards()).toHaveLength(20))
     await user.click(within(cards()[0]).getByRole('link', { name: '0 comments. Open the discussion' }))
-    await user.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'First!')
+    await user.type(await screen.findByRole('combobox', { name: 'Add a comment' }), 'First!')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
     await screen.findByText('First!', { selector: '.comment__body' })
 

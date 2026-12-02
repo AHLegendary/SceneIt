@@ -129,7 +129,7 @@ describe('going back', () => {
     const { user } = await open('#/u/bob')
     await user.click(await screen.findByRole('link', { name: 'Comment' }))
     await screen.findByRole('heading', { level: 1, name: `Review of ${NEWEST.title}` })
-    await user.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'Hello bob.')
+    await user.type(await screen.findByRole('combobox', { name: 'Add a comment' }), 'Hello bob.')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
     await screen.findByText('Hello bob.', { selector: '.comment__body' })
     expect(backend.review_comments).toHaveLength(1)

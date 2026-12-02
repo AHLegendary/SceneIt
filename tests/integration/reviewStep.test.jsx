@@ -33,7 +33,7 @@ async function rankMovie(user, movie, feelingLabel = 'Loved it') {
   await user.click(screen.getByRole('button', { name: new RegExp(`^${feelingLabel}`) }))
 }
 
-const reviewBox = () => screen.findByRole('textbox', { name: `Your review of ${A.title}` })
+const reviewBox = () => screen.findByRole('combobox', { name: `Your review of ${A.title}` })
 const type = (box, text) => fireEvent.change(box, { target: { value: text } })
 
 describe('the review step', () => {
@@ -197,7 +197,7 @@ describe('the review step: friend tagging', () => {
     backend.addFriendship(alice, bob)
     const { user } = await open()
     await rankMovie(user, A)
-    const field = screen.getByRole('textbox', { name: /Watched with/ })
+    const field = screen.getByRole('combobox', { name: /Watched with/ })
     await user.click(field)
     await user.type(field, 'bo{Enter}')
     await user.click(screen.getByRole('button', { name: 'Finish' }))
