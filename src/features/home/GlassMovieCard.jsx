@@ -1,19 +1,13 @@
-import { useRef, useState } from 'react'
-import { PlayGlyph } from '../../components/TrailerPlayer.jsx'
+import { useState } from 'react'
 import { imageUrl, posterUrl } from '../../lib/localStore.js'
-import { useOnScreenWithoutHover, useTrailerLookup, useTrailerPlayer } from '../../lib/useTrailer.js'
+import { useTrailerPlayer } from '../../lib/useTrailer.js'
+import useHoverTrailer from './useHoverTrailer.js'
 
 // A homepage card in the cinematic rows: the movie still behind a sheet of
 // glass (sheen bands, pale rim), title and year over a dark fade, and a faint
 // mirrored reflection on the floor below. The slot keeps a fixed size; only
 // the inner `.ch-tilt` is transformed (by `--d` from useCurvedRail), so the
 // curve never changes scrolling or layout. Same props and states as MovieCard.
-//
-// Trailer preview: hovering or focusing the card looks up its trailer (no
-// autoplay); if it has one, a round play button appears over the artwork. The
-// play button is a sibling of the card button, not inside it: the card still
-// opens the details, play opens the trailer player over the row. On touch
-// screens the play button shows once the card is on screen.
 //
 // `action` (optional) is a control laid over the card's top-right corner, such
 // as the upcoming bookmark. It sits beside the card's button, not inside it,
@@ -25,27 +19,21 @@ export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ra
   const src = wide || posterUrl(movie, 'w342')
   const showImage = src && state !== 'failed'
   const player = useTrailerPlayer()
-  const tiltRef = useRef(null)
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const onScreen = useOnScreenWithoutHover(tiltRef, player.enabled)
-  const lookup = useTrailerLookup(player.enabled ? movie.tmdb_id ?? null : null, hovered || focused || onScreen)
-  const trailer = player.enabled && lookup.status === 'ready' ? lookup.trailer : null
+  const { hostRef, enter, stop } = useHoverTrailer(player.enabled ? movie.tmdb_id : null)
 
   return (
     <div className="ch-slot">
-      <div
-        className="ch-tilt"
-        ref={tiltRef}
-        onPointerEnter={(e) => e.pointerType !== 'touch' && setHovered(true)}
-        onPointerLeave={() => setHovered(false)}
-        onFocus={() => setFocused(true)}
-        onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setFocused(false)}
-      >
+      <div className="ch-tilt">
         <button
           type="button"
           className={`card ch-card${wide ? '' : ' card--poster'}${state === 'loading' && src ? ' is-loading' : ''}`}
-          onClick={() => onOpen(movie.id)}
+          onPointerEnter={enter}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+          onClick={() => {
+            stop()
+            onOpen(movie.id)
+          }}
           aria-label={label ?? `${movie.title}${movie.year ? ` (${movie.year})` : ''}`}
         >
           {showImage ? (
@@ -61,6 +49,7 @@ export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ra
           ) : (
             <span className="card__blank" aria-hidden="true" />
           )}
+          <span ref={hostRef} className="ch-trailer-preview" aria-hidden="true" inert />
           <span className="card__scrim" aria-hidden="true" />
           <span className="ch-card__glass" aria-hidden="true" />
           {rank !== undefined && <span className="card__rank" aria-hidden="true">{rank}</span>}
@@ -75,20 +64,6 @@ export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ra
             )}
           </span>
         </button>
-        {trailer && (
-          <button
-            type="button"
-            className="ch-play"
-            onClick={(e) => {
-              e.stopPropagation()
-              player.open({ movie, trailer, anchor: tiltRef.current, returnFocus: e.currentTarget })
-            }}
-            aria-label={`Play trailer: ${movie.title}`}
-            title="Play trailer"
-          >
-            <PlayGlyph />
-          </button>
-        )}
         {action}
         {showImage && state === 'ready' && (
           <span className="ch-reflection" aria-hidden="true">

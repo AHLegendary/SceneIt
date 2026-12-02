@@ -348,19 +348,16 @@ function StatTile({ label, outside = false, state = null, children }) {
 }
 
 // "Watch trailer": opens the trailer player over the panel when the movie has
-// an official trailer we can embed. Otherwise the button is disabled and a
-// short note says why (still checking, none, or the check failed).
+// an official trailer we can embed. Missing trailers use a non-interactive tile.
 function TrailerAction({ movie, lookup, player, noteId }) {
-  const ready = player.enabled && lookup.status === 'ready'
-  const note = !player.enabled || !movie.tmdb_id
-    ? 'No trailer available'
-    : lookup.status === 'none'
-      ? 'No official trailer available'
-      : lookup.status === 'failed'
-        ? "Couldn't check for a trailer"
-        : lookup.status === 'ready'
-          ? null
-          : 'Checking for a trailer…'
+  if (!player.enabled || !movie.tmdb_id || lookup.status === 'none') {
+    return <span className="glass__trailer-na">Trailer N/A</span>
+  }
+
+  const ready = lookup.status === 'ready'
+  const note = lookup.status === 'failed'
+    ? "Couldn't check for a trailer"
+    : ready ? null : 'Checking for a trailer…'
   return (
     <>
       <button
