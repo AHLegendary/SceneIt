@@ -253,7 +253,7 @@ describe('editing and deleting your review', () => {
     await openMenu(user)
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
 
-    const box = screen.getByRole('textbox', { name: 'Edit your review' })
+    const box = screen.getByRole('combobox', { name: 'Edit your review' })
     expect(box.value).toBe('Before.')
     expect(screen.getByText('7 / 2000')).toBeTruthy()
     const spoiler = screen.getByRole('checkbox', { name: 'Contains spoilers' })
@@ -264,7 +264,7 @@ describe('editing and deleting your review', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('After, rewritten.')).toBeTruthy()
-    expect(screen.queryByRole('textbox', { name: 'Edit your review' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Edit your review' })).toBeNull()
     expect(backend.reviews).toHaveLength(1)
     expect(backend.reviews[0]).toMatchObject({ id: review.id, body: 'After, rewritten.', is_spoiler: true })
     // Now a spoiler, so it is blurred again.
@@ -276,7 +276,7 @@ describe('editing and deleting your review', () => {
     const { user } = await open()
     await openMenu(user)
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit your review' }), { target: { value: 'Changed my mind.' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Edit your review' }), { target: { value: 'Changed my mind.' } })
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
 
     expect(screen.getByText('Keep this.')).toBeTruthy()
@@ -288,7 +288,7 @@ describe('editing and deleting your review', () => {
     const { user } = await open()
     await openMenu(user)
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit your review' }), { target: { value: 'just kys' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Edit your review' }), { target: { value: 'just kys' } })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(FLAGGED)
@@ -301,7 +301,7 @@ describe('editing and deleting your review', () => {
     const { user } = await open()
     await openMenu(user)
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
-    fireEvent.change(screen.getByRole('textbox', { name: 'Edit your review' }), { target: { value: '   ' } })
+    fireEvent.change(screen.getByRole('combobox', { name: 'Edit your review' }), { target: { value: '   ' } })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('Write something, or delete the review.')
@@ -314,7 +314,7 @@ describe('editing and deleting your review', () => {
     const { user } = await open()
     await openMenu(user)
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
-    const box = screen.getByRole('textbox', { name: 'Edit your review' })
+    const box = screen.getByRole('combobox', { name: 'Edit your review' })
     fireEvent.change(box, { target: { value: 'Better words.' } })
     await user.click(screen.getByRole('button', { name: 'Save' }))
 

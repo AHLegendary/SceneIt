@@ -33,7 +33,7 @@ async function rankMovie(user, movie, feelingLabel = 'Loved it') {
   await user.click(screen.getByRole('button', { name: new RegExp(`^${feelingLabel}`) }))
 }
 
-const reviewBox = () => screen.findByRole('textbox', { name: `Your review of ${A.title}` })
+const reviewBox = () => screen.findByRole('combobox', { name: `Your review of ${A.title}` })
 const type = (box, text) => fireEvent.change(box, { target: { value: text } })
 
 describe('the review step', () => {
@@ -188,5 +188,31 @@ describe('the review step', () => {
 
     expect(await screen.findByRole('button', { name: 'Done' })).toBeTruthy()
     expect(backend.reviews.map((r) => r.body)).toEqual(['Keep me.'])
+  })
+})
+
+describe('the review step: friend tagging', () => {
+  it('has a separate optional Watched with field; tags alone can be saved', async () => {
+    const bob = backend.addUser({ username: 'bob' })
+    backend.addFriendship(alice, bob)
+    const { user } = await open()
+    await rankMovie(user, A)
+    const field = screen.getByRole('combobox', { name: /Watched with/ })
+    await user.click(field)
+    await user.type(field, 'bo{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByRole('button', { name: 'Rank another' })).toBeTruthy()
+    expect(backend.reviews).toEqual([])
+    expect(backend.watched_with).toMatchObject([{ user_id: alice.id, friend_id: bob.id }])
+    expect(backend.listOf(alice)).toEqual([[A.id]])
+  })
+
+  it('the review box suggests friends after @', async () => {
+    const bob = backend.addUser({ username: 'bob' })
+    backend.addFriendship(alice, bob)
+    const { user } = await open()
+    await rankMovie(user, A)
+    await user.type(await reviewBox(), 'with @')
+    expect(await screen.findByRole('option', { name: /bob/ })).toBeTruthy()
   })
 })

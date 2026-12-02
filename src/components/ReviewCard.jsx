@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
+import MentionText from './MentionText.jsx'
 import Poster from './Poster.jsx'
 import ReviewEditor from './ReviewEditor.jsx'
 import { posterUrl } from '../lib/localStore.js'
@@ -168,6 +169,7 @@ function ReviewSection({ review, isOwner, onSave, onDelete }) {
           disabled={busy}
           rows={4}
           autoFocus
+          mentions
         />
         <div className="rcard__actions">
           <button type="button" className="btn btn--sm btn--ghost" onClick={cancel} disabled={busy}>Cancel</button>
@@ -214,6 +216,7 @@ function ReviewSection({ review, isOwner, onSave, onDelete }) {
       {review.isSpoiler && revealed && <span className="rcard__tag">Spoiler</span>}
 
       <ClampedText
+        reviewId={review.id}
         text={review.body}
         expanded={expanded}
         onToggle={() => setExpanded((open) => !open)}
@@ -242,7 +245,7 @@ function ReviewSection({ review, isOwner, onSave, onDelete }) {
 // actually cut off (measured, since it depends on the width), and expands the
 // text in place. A blurred (spoiler) review shows a button instead of the
 // toggle and can't be read until it's clicked.
-function ClampedText({ text, expanded, onToggle, blurred, onReveal }) {
+function ClampedText({ reviewId, text, expanded, onToggle, blurred, onReveal }) {
   const ref = useRef(null)
   const [overflowing, setOverflowing] = useState(false)
 
@@ -265,7 +268,7 @@ function ClampedText({ text, expanded, onToggle, blurred, onReveal }) {
         className={`rcard__text${expanded ? '' : ' is-clamped'}${blurred ? ' is-blurred' : ''}`}
         aria-hidden={blurred ? 'true' : undefined}
       >
-        {text}
+        <MentionText kind="review" id={reviewId} text={text} plain={blurred} />
       </p>
       {blurred ? (
         <button type="button" className="rcard__reveal" onClick={onReveal}>

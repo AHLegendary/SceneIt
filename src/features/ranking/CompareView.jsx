@@ -3,8 +3,10 @@ import Icon from '../../components/Icon.jsx'
 import Poster from '../../components/Poster.jsx'
 import ReviewEditor from '../../components/ReviewEditor.jsx'
 import Sparkles from '../../components/Sparkles.jsx'
+import WatchedWithField from '../../components/WatchedWithField.jsx'
 import BlueFire from './BlueFire.jsx'
 import { posterUrl } from '../../lib/localStore.js'
+import { fetchWatchedWith, saveWatchedWith } from '../../lib/mentions.js'
 import { moderateText } from '../../lib/moderation.js'
 import { fetchMyReview, saveReview } from '../../lib/reviews.js'
 import useFocusTrap from '../../lib/useFocusTrap.js'
@@ -270,17 +272,34 @@ function SavingStep({ titleId }) {
 }
 
 // Optional review, right after the ranking is saved. Finish saves the text
-// (if there is any) and moves on; Skip moves on without saving. Text the
-// content check flags, or a failed save, stays on this step with a message so
-// nothing typed is lost. When the movie already has a review (reranking), it's
-// filled in; clearing the box and pressing Finish leaves that review alone
-// (deleting a review is a separate action, on the review itself).
+// (if there is any) and who you watched it with (if that changed), then moves
+// on; Skip moves on without saving either. So you can save only tags, only a
+// review, both, or neither. Text the content check flags, or a failed save,
+// stays on this step with a message so nothing typed is lost; the ranking is
+// already saved and is never touched here. When the movie already has a
+// review (reranking), it's filled in; clearing the box and pressing Finish
+// leaves that review alone (deleting a review is a separate action, on the
+// review itself). The same goes for who you watched it with: it's filled in,
+// and only saved again if you change it.
+//
+// @friends in the text become mentions when the review is saved (the database
+// does that, only for friends); "Watched with" is a separate explicit tag, so
+// mentioning someone doesn't claim you watched it together.
 function ReviewStep({ titleId, movie, onDone }) {
   const [text, setText] = useState('')
   const [isSpoiler, setIsSpoiler] = useState(false)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const touched = useRef(false)
+  // Watched with: what's saved now (null until loaded) and what's in the field.
+  const [savedWith, setSavedWith] = useState(null)
+  const [withTags, setWithTags] = useState([])
+  const [withError, setWithError] = useState(null)
+  const [withTouched, setWithTouched] = useState(false)
+  const touchedWith = useRef(false) // the same, read by the load callback below
+  // The review as last saved in this step, so pressing Finish again after a
+  // later part failed doesn't save it a second time.
+  const savedReview = useRef(null)
 
   // Fill in an existing review, unless they've already started typing. If it
   // can't be loaded the box starts empty and says so, since saving would replace it.
@@ -298,25 +317,69 @@ function ReviewStep({ titleId, movie, onDone }) {
     return () => { alive = false }
   }, [movie.id])
 
+  // Same for who you watched it with.
+  useEffect(() => {
+    let alive = true
+    fetchWatchedWith(movie.id)
+      .then((tags) => {
+        if (!alive) return
+        setSavedWith(tags)
+        setWithTags((current) => (touchedWith.current ? current : tags))
+      })
+      .catch((e) => {
+        if (alive && !touchedWith.current) setWithError(e.message)
+      })
+    return () => { alive = false }
+  }, [movie.id])
+
   function edit(next) {
     touched.current = true
     setError(null)
     setText(next)
   }
 
+  function editWith(next) {
+    touchedWith.current = true
+    setWithTouched(true)
+    setWithError(null)
+    setWithTags(next)
+  }
+
+  const sameIds = (a, b) => a.length === b.length && a.every((t) => b.some((u) => u.id === t.id))
+  const withChanged = withTouched && !(savedWith && sameIds(withTags, savedWith))
+
   async function finish() {
-    if (!text.trim()) return onDone()
-    const verdict = moderateText(text)
-    if (!verdict.ok) {
-      setError(verdict.reason)
-      return undefined
+    const hasText = Boolean(text.trim())
+    if (hasText) {
+      const verdict = moderateText(text)
+      if (!verdict.ok) {
+        setError(verdict.reason)
+        return undefined
+      }
     }
+    if (!hasText && !withChanged) return onDone()
     setBusy(true)
     try {
-      await saveReview(movie.id, { body: text, isSpoiler })
-      onDone()
+      const review = { body: text, isSpoiler }
+      const last = savedReview.current
+      if (hasText && !(last && last.body === review.body && last.isSpoiler === review.isSpoiler)) {
+        await saveReview(movie.id, review)
+        savedReview.current = review
+      }
     } catch (e) {
       setError(e.message)
+      setBusy(false)
+      return undefined
+    }
+    try {
+      if (withChanged) {
+        const saved = await saveWatchedWith(movie.id, withTags.map((t) => t.id))
+        setSavedWith(saved)
+        setWithTags(saved)
+      }
+      onDone()
+    } catch (e) {
+      setWithError(e.message)
       setBusy(false)
     }
     return undefined
@@ -330,7 +393,7 @@ function ReviewStep({ titleId, movie, onDone }) {
       <ReviewEditor
         label={`Your review of ${movie.title}`}
         labelHidden
-        placeholder="What did you think?"
+        placeholder="What did you think? Type @ to mention a friend"
         value={text}
         onChange={edit}
         isSpoiler={isSpoiler}
@@ -338,7 +401,9 @@ function ReviewStep({ titleId, movie, onDone }) {
         error={error}
         disabled={busy}
         autoFocus
+        mentions
       />
+      <WatchedWithField value={withTags} onChange={editWith} disabled={busy} error={withError} />
       <div className="reviewstep__actions">
         <button type="button" className="btn btn--light" onClick={onDone} disabled={busy}>Skip</button>
         <button type="button" className="btn btn--accent" onClick={finish} disabled={busy}>

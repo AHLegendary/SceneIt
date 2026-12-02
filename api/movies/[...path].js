@@ -6,6 +6,7 @@ import recommendations from '../_lib/movies/recommendations.js';
 import search from '../_lib/movies/search.js';
 import trending from '../_lib/movies/trending.js';
 import upcoming from '../_lib/movies/upcoming.js';
+import videos from '../_lib/movies/videos.js';
 
 // Every /api/movies/* endpoint, served by ONE Vercel function.
 //
@@ -29,6 +30,7 @@ export const ROUTES = {
   search,
   trending,
   upcoming,
+  videos,
 };
 
 // The path after /api/movies/, as segments. Read from the URL when there is
