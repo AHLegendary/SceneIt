@@ -1,4 +1,4 @@
-.nav__mobile-label { display: none; }
+.nav__mobile-label, .notif__close { display: none; }
 
 @media (max-width: 760px) {
   :root {
@@ -31,9 +31,11 @@
     min-height: var(--nav-dock);
     margin: 0;
     padding: 5px max(4px, env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
-    gap: 1px;
+    gap: 4px;
     align-items: stretch;
-    justify-content: space-evenly;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
     background: #090f19;
     border-top: 1px solid var(--line);
     z-index: 1;
@@ -60,10 +62,17 @@
     white-space: normal;
   }
 
-  .app .nav__links :is(.pmenu, .notif) > .nav__link { width: 100%; }
+  .app .nav__links :is(.nav__link, .nav__signup) { width: 100%; }
   .app .nav__link > span:not(.badge) { display: block; }
   .app .nav__link--bell .nav__mobile-label { display: block; }
-  .app .nav__links .nav__signup { align-self: stretch; height: auto; background: var(--surface-2); }
+  .app .nav__links .nav__signup {
+    align-self: stretch;
+    flex: 1 1 0;
+    height: auto;
+    color: var(--accent);
+    background: rgb(var(--accent-rgb) / 0.1);
+  }
+  .app .nav__links > * { max-width: none; }
   .app .nav__links .nav__link.is-active { box-shadow: none; background: rgb(var(--accent-rgb) / 0.1); }
   .app .nav__links .badge {
     position: absolute;
@@ -87,7 +96,31 @@
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-  .app .notif__panel { margin-inline: auto; max-width: 440px; }
+  body:has(.notif__panel:not([hidden])) { overflow: hidden; }
+  .app .notif__panel {
+    inset: 0;
+    max-width: none;
+    max-height: none;
+    padding: 0 max(14px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    background: var(--bg-2);
+    box-shadow: none;
+  }
+  .app .notif__head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 0 8px;
+    background: var(--bg-2);
+    border-bottom: 1px solid var(--line);
+  }
+  .app .notif__close { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: var(--surface-2); }
+  .app .notif__markall { grid-column: 3; min-height: 44px; }
+  .app .notif__list { list-style: none; padding: 0; }
   .app .wheel.is-open {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -129,6 +162,43 @@
   /* Touch surfaces and forms shared by the profile, watchlist, friends and dialogs. */
   .app :is(input, textarea, select) { font-size: max(16px, 1em); }
   .app .page { min-width: 0; }
+  .app .credit {
+    position: relative;
+    z-index: 1;
+    padding: 16px var(--page-x);
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--ink-2);
+    line-height: 1.55;
+  }
+  .app .credit a { color: var(--accent-2); }
+  .app .credit a::after { content: none; }
+  .app .cine-mylist .listfilter .seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .app .cine-mylist .listfilter .seg__opt {
+    min-height: 44px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--surface);
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .app .cine-mylist .listfilter .seg__opt.is-active {
+    border-color: var(--accent);
+    background: rgb(var(--accent-rgb) / 0.14);
+    color: var(--accent-2);
+    box-shadow: none;
+  }
+  .app .cine-mylist .listfilter .seg__opt:last-child { grid-column: 1 / -1; }
   .app .notice { flex-wrap: wrap; }
   .app .notice > span { min-width: 0; overflow-wrap: anywhere; }
   .app .notice > button { min-height: 40px; }
@@ -150,6 +220,9 @@
   .app .comments__replies { margin-left: 4px; padding-left: 8px; }
 
   .app .ch-hero__cta { min-height: 44px; }
+  .app .ch .ch-card .card__title { font-size: clamp(16px, 5vw, 22px); line-height: 1.15; }
+  .app .ch .ch-card .card__caption { font-size: clamp(13px, 3.5vw, 16px); line-height: 1.25; }
+  .app .ch .ch-card .card__text { gap: 5px; }
   .app .ch-rail { scroll-snap-type: x mandatory; mask-image: none; -webkit-mask-image: none; }
   .app .ch-stage { --slot-w: min(78cqw, 320px); }
   .app .up-bm--card .up-bm__btn { width: 44px; height: 44px; }

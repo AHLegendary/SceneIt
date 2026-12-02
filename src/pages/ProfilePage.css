@@ -214,6 +214,10 @@ a.pstat { text-decoration: none; }
 /* avatar upload */
 .profile-hero__avatar-wrap { position: relative; flex-shrink: 0; }
 .profile-hero__avatar--img { object-fit: cover; display: block; }
+.profile-hero .profile-hero__avatar:hover,
+.profile-hero .profile-hero__avatar-wrap:focus-within .profile-hero__avatar {
+  box-shadow: var(--glow-strong);
+}
 .profile-hero__avatar-btn {
   position: absolute;
   right: -2px;
@@ -513,6 +517,12 @@ a.pstat { text-decoration: none; }
 .wlist__item { position: relative; }
 .wlist__open { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; color: var(--ink); }
 .wlist__open .poster { width: 100%; }
+.wlist__item .wlist__open:is(:hover, :focus-visible) .poster {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  box-shadow: var(--glow);
+}
+.wlist__open:hover .wlist__title { color: var(--accent-2); }
 .wlist__title { font-size: 13px; font-weight: 600; line-height: 1.25; }
 .wlist__remove {
   position: absolute;

@@ -11,7 +11,7 @@ import BookmarkIcon from './BookmarkIcon.jsx'
 // if the save fails, with the reason shown for a few seconds. Every bookmark
 // for the same movie, and the details panel's watchlist button, follow along.
 // Signed out, it calls onSignIn(movie) (the app's usual login prompt).
-export default function BookmarkButton({ movie, signedIn, onSignIn, className = '', size = 18 }) {
+export default function BookmarkButton({ movie, signedIn, onSignIn, className = '', size = 18, showTooltip = true }) {
   const { status, movies } = useMyWatchlist()
   const saved = signedIn && movies.some((m) => m.id === movie.id)
   const [error, setError] = useState(null)
@@ -47,7 +47,7 @@ export default function BookmarkButton({ movie, signedIn, onSignIn, className = 
       >
         <BookmarkIcon filled={saved} size={size} />
       </button>
-      <span className="up-bm__tip" aria-hidden="true">{tip}</span>
+      {showTooltip && <span className="up-bm__tip" aria-hidden="true">{tip}</span>}
       {error && <span className="up-bm__error" role="alert">{error}</span>}
     </span>
   )

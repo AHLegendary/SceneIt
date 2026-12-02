@@ -45,7 +45,7 @@ export default function UpcomingRail({ signedIn, onOpen, onSignIn }) {
             onOpen={onOpen}
             caption={date}
             label={`${movie.title}, releases ${date}`}
-            action={<BookmarkButton movie={movie} signedIn={signedIn} onSignIn={onSignIn} className="up-bm--card" />}
+            action={<BookmarkButton movie={movie} signedIn={signedIn} onSignIn={onSignIn} className="up-bm--card" showTooltip={false} />}
           />
         )
       })}
