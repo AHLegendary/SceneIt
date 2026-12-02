@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import ArrowScroller from './ArrowScroller.jsx'
 import Icon from './Icon.jsx'
 import ReviewCard from './ReviewCard.jsx'
 import { scoreTiers } from '../features/ranking/scores.js'
@@ -14,8 +13,7 @@ export const SHOWN = 5
 const ORDER_ERROR = "Couldn't load this list. Check your connection and try again."
 const REVIEWS_ERROR = "Couldn't load some of the reviews. Check your connection and try again."
 
-// A user's five most recently ranked movies, as ReviewCards in a row that
-// scrolls sideways when they don't fit. A search box
+// A user's five most recently ranked movies, as ReviewCards in a grid. A search box
 // narrows it by title (still five at most). Only ranked movies appear.
 //
 // Everything about the movies (titles, genres, scores) is already in `tiers`,
@@ -142,7 +140,7 @@ export default function RecentlyRanked({ userId, username, tiers, isOwner = fals
     body = <p className="uprofile__muted">No ranked movies match “{query.trim()}”.</p>
   } else {
     body = (
-      <ArrowScroller label="recently ranked" className="rlist">
+      <div className="rlist">
         {visible.map((movie) => (
           <div key={movie.id} className="rlist__item" role="group" aria-label={movie.title}>
             <ReviewCard
@@ -157,7 +155,7 @@ export default function RecentlyRanked({ userId, username, tiers, isOwner = fals
             />
           </div>
         ))}
-      </ArrowScroller>
+      </div>
     )
   }
 

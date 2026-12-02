@@ -142,7 +142,7 @@
 }
 
 /* ------------------------------------------------------------------ profile */
-.cine-profile > .page { width: min(1284px, 100%); padding-top: 14px; gap: 17px; }
+.cine-profile > .page { width: min(963px, 75%); padding-top: 14px; gap: 17px; }
 /* Reference rhythm at 1717x916: header 140, stats 70, highlights 153. */
 .cine-profile .profile-hero + * { margin-top: 3px; }
 .cine-profile .profile-hero {
@@ -196,7 +196,6 @@
 .cine-profile .hcard .poster--md { height: 102px; }
 .cine-profile .hcard__label { color: var(--accent); font-size: 12px; }
 .cine-profile .recs__title { font-size: 22px; }
-.cine-profile .watchlist { max-width: 924px; }
 .cine-profile .recent__search { background: rgb(4 18 30 / 0.85); border-color: rgb(255 255 255 / 0.22); }
 .cine-profile .rcard__review { background: rgb(9 30 48 / 0.85); }
 .cine-profile .wlist--row .wlist__item { flex-basis: 116px; }
@@ -262,6 +261,7 @@
 
 /* ------------------------------------------------------------------ tablet */
 @media (max-width: 900px) {
+  .cine-profile > .page { width: 100%; }
   .cine-watchlist .page__title { font-size: 36px; }
   .cine-mylist .page__title { font-size: 34px; }
 }

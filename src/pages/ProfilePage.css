@@ -307,7 +307,7 @@ a.pstat { text-decoration: none; }
 .topten { width: min(920px, 100%); }
 
 /* ---------------------------------------------------------- recently ranked */
-.recent { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.recent { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .recent__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .recent__search {
   display: flex;
@@ -331,38 +331,13 @@ a.pstat { text-decoration: none; }
   font-size: 15px;
 }
 .recent__search input:focus-visible { outline: none; box-shadow: none; }
-/* Fit a whole number of cards and keep arrow controls clear of review text. */
-.recent { container-type: inline-size; }
-.recent .row-wrap {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-}
-.recent .row-arrow { position: static; transform: none; grid-row: 1; }
-.recent .row-arrow--left { grid-column: 1; }
-.recent .row-arrow--right { grid-column: 3; }
 .rlist {
-  --cards: 1;
-  --gap: 12px;
-  grid-area: 1 / 2;
-  display: flex;
-  align-items: flex-start;
-  gap: var(--gap);
-  padding: 2px 0 14px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 12px;
 }
-.rlist::-webkit-scrollbar { display: none; }
-.rlist__item {
-  flex: 0 0 calc((100% - (var(--cards) - 1) * var(--gap)) / var(--cards));
-  min-width: 0;
-  scroll-snap-align: start;
-}
-@container (min-width: 680px) { .rlist { --cards: 2; } }
-@container (min-width: 1080px) { .rlist { --cards: 3; } }
+.rlist__item { min-width: 0; }
 
 /* One ranked movie: poster, title, genres, score, and the review (components/ReviewCard.jsx) */
 .rcard {
