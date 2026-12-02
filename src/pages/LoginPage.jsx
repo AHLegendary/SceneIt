@@ -1,18 +1,12 @@
 import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import Logo from '../components/Logo.jsx'
-import Poster from '../components/Poster.jsx'
-import { getMovie, posterUrl } from '../lib/localStore.js'
 import { supabase } from '../lib/supabase.js'
 import { isEmail, validateLogin, validateSignUp } from '../lib/validation.js'
 import './LoginPage.css'
 
 const NETWORK_ERROR = "Couldn't reach SceneIt. Check your connection and try again."
 const SERVER_ERROR = 'Something went wrong on our end. Try again in a moment, or log in with your email.'
-// Two catalog movies for the hero's head-to-head.
-const HERO_A = getMovie('interstellar-2014') ?? { title: 'Interstellar' }
-const HERO_B = getMovie('inception-2010') ?? { title: 'Inception' }
-
 const DEV_API_MISSING =
   'Username login needs the API server. Log in with your email, or run the app with "npx vercel dev".'
 
@@ -143,29 +137,10 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
     <section className="page login-page">
       <div className="login">
         <div className="login-brand"><Logo size={44} /></div>
-        <section className="login-hero" aria-hidden="true">
-          <div className="versus">
-            <div className="versus-side versus-a">
-              <Poster title={HERO_A.title} src={posterUrl(HERO_A, 'w342')} size="md" />
-            </div>
-            <span className="versus-vs">vs</span>
-            <div className="versus-side versus-b">
-              <Poster title={HERO_B.title} src={posterUrl(HERO_B, 'w342')} size="md" />
-            </div>
-          </div>
-          <p className="login-hero-line">Which did you like more?</p>
-          <p className="login-hero-sub">Every comparison builds your ranked list. No stars, just picks.</p>
-        </section>
-
         <section className="login-panel">
           <Icon name="clapper" className="login-panel__mark" size={76} />
           <h1 className="login-title" aria-label={isSignUp ? undefined : 'Log in to SceneIt'}>
-            {isSignUp ? 'Create your SceneIt account' : (
-              <>
-                <span className="login-title__desktop">Log in to SceneIt</span>
-                <span className="login-title__mobile">Welcome back to SceneIt</span>
-              </>
-            )}
+            {isSignUp ? 'Create your SceneIt account' : 'Welcome back to SceneIt'}
           </h1>
           <p className="login-subtitle">
             {isSignUp
