@@ -19,7 +19,7 @@ const TABS = [
 // Both tabs sit on the same cinematic backdrop (CommunityBackground). The
 // Reviews / Leaderboard switch is a compact pill at the top right of the
 // content column, level with the page title, so the title keeps its place.
-export default function CommunityPage({ tab, account, onOpen }) {
+export default function CommunityPage({ tab, account, onOpen, onBookmarkSignIn }) {
   const current = tab === 'leaderboard' ? 'leaderboard' : 'reviews'
   return (
     <div className={`community cm cm--${current}`}>
@@ -35,7 +35,7 @@ export default function CommunityPage({ tab, account, onOpen }) {
             }}
           />
         </div>
-        {current === 'leaderboard' ? <LeaderboardPage onOpen={onOpen} /> : <ReviewsFeed account={account} onOpen={onOpen} />}
+        {current === 'leaderboard' ? <LeaderboardPage onOpen={onOpen} signedIn={account?.status === 'ready'} onBookmarkSignIn={onBookmarkSignIn} /> : <ReviewsFeed account={account} onOpen={onOpen} />}
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ import Icon from './Icon.jsx'
 import Poster from './Poster.jsx'
 import { getSuggestions, movieFromDb, posterUrl, searchMovies as searchCatalog } from '../lib/localStore.js'
 import { searchMovies as searchTmdb } from '../lib/movies.js'
+import { isUpcoming } from '../lib/releaseDates.js'
 import { useMyList } from '../lib/useMyList.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
 
@@ -127,6 +128,8 @@ export default function SearchDialog({ initialQuery = '', signedIn = true, onClo
           <ul className={`results${searching ? ' is-stale' : ''}`}>
             {results.map((movie) => {
               const added = inList.has(movie.id)
+              // Not out yet: can't be ranked; the row still opens its details.
+              const soon = !added && isUpcoming(movie)
               return (
                 <li className="result" key={movie.id} onClick={() => onOpen(movie.id)}>
                   <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
@@ -140,12 +143,12 @@ export default function SearchDialog({ initialQuery = '', signedIn = true, onClo
                   </div>
                   <button
                     type="button"
-                    className={`btn btn--sm${added ? ' is-done' : ' btn--accent'}`}
-                    disabled={added}
+                    className={`btn btn--sm${added || soon ? ' is-done' : ' btn--accent'}`}
+                    disabled={added || soon}
                     onClick={(e) => { e.stopPropagation(); onPick(movie) }}
-                    aria-label={added ? `${movie.title} is already ranked` : signedIn ? `Rank ${movie.title}` : `Log in to rank ${movie.title}`}
+                    aria-label={added ? `${movie.title} is already ranked` : soon ? `${movie.title} isn't out yet` : signedIn ? `Rank ${movie.title}` : `Log in to rank ${movie.title}`}
                   >
-                    {added ? 'Ranked' : 'Rank'}
+                    {added ? 'Ranked' : soon ? 'Coming soon' : 'Rank'}
                   </button>
                 </li>
               )

@@ -67,7 +67,7 @@ describe('the leaderboard', () => {
     const sorts = within(screen.getByRole('radiogroup', { name: 'Sort by' })).getAllByRole('radio')
     const periods = within(screen.getByRole('radiogroup', { name: 'Time period' })).getAllByRole('radio')
 
-    expect(sorts.map((r) => r.textContent)).toEqual(['Highest Ranked', 'Most Watched'])
+    expect(sorts.map((r) => r.textContent)).toEqual(['Highest Ranked', 'Most Watched', 'Popular Upcoming'])
     expect(periods.map((r) => r.textContent)).toEqual(['All Time', 'This Month', 'This Week'])
     expect(sorts[0].getAttribute('aria-checked')).toBe('true')
     expect(periods[0].getAttribute('aria-checked')).toBe('true')

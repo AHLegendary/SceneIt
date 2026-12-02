@@ -38,6 +38,8 @@ const PATHS = {
   bars: 'M4 20v-6M9 20V9M14 20V5M19 20V2',
   cup: 'M8 21h8M12 17v4M7 3h10v7a5 5 0 0 1-10 0V3ZM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4',
   find: 'M11 3.5a7.5 7.5 0 1 0 0 15 7.5 7.5 0 0 0 0-15zM16.5 16.5l5 5',
+  // Upcoming releases (resources/interaction-icons/calendar.svg).
+  calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM7 3v4M17 3v4M3 10h18',
 }
 
 // Drawn filled instead of outlined.

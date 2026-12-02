@@ -67,7 +67,7 @@ describe('fetchLeaderboard', () => {
     db.boards.monthly = WEEKLY
     const rows = await fetchLeaderboard('monthly', 'watched')
     expect(db.calls).toEqual([
-      { name: 'get_leaderboard', args: { p_period: 'monthly', p_category: 'watched', p_limit: 10 } },
+      { name: 'get_leaderboard', args: { p_period: 'monthly', p_category: 'watched', p_limit: 10, p_genre: null } },
     ])
     expect(rows).toHaveLength(3)
   })
@@ -82,9 +82,26 @@ describe('fetchLeaderboard', () => {
     await expect(fetchLeaderboard()).rejects.toThrow(LEADERBOARD_ERROR)
   })
 
+  it('asks for All Time with p_period "all" and always names p_genre', async () => {
+    // Sending p_genre (null = all genres) keeps the call on the four-argument
+    // get_leaderboard; an old three-argument one fails loudly instead of
+    // answering All Time with an empty board.
+    await fetchLeaderboard('all', 'highest', 100)
+    await fetchLeaderboard('all', 'watched', 100, 'Drama')
+    await fetchLeaderboard('weekly', 'highest', 100, '')
+    expect(db.calls.map((c) => c.args)).toEqual([
+      { p_period: 'all', p_category: 'highest', p_limit: 100, p_genre: null },
+      { p_period: 'all', p_category: 'watched', p_limit: 100, p_genre: 'Drama' },
+      { p_period: 'weekly', p_category: 'highest', p_limit: 100, p_genre: null },
+    ])
+  })
+
   it('rejects unknown filters without calling the database', async () => {
     await expect(fetchLeaderboard('yearly')).rejects.toThrow()
     await expect(fetchLeaderboard('weekly', 'loudest')).rejects.toThrow()
+    await expect(fetchLeaderboard('ALL')).rejects.toThrow()
+    await expect(fetchLeaderboard(null)).rejects.toThrow()
+    await expect(fetchLeaderboard('upcoming')).rejects.toThrow()
     expect(db.calls).toEqual([])
   })
 })

@@ -33,11 +33,12 @@ async function openBlend(as = alice, id = blendId) {
 }
 const recs = () => within(screen.getByRole('region', { name: 'Recommendations' }))
 // [{ title, meta }] for each recommendation card, in order.
-const cards = () =>
-  recs()
-    .queryAllByRole('button')
-    .filter((b) => b.classList.contains('rec'))
-    .map((b) => ({ title: b.querySelector('.rec__title').textContent, meta: b.querySelector('.rec__meta').textContent }))
+const cardsIn = (el) =>
+  [...el.querySelectorAll('button.mb-poster')].map((b) => ({
+    title: b.querySelector('.mb-poster__title').textContent,
+    meta: b.querySelector('.mb-poster__meta').textContent,
+  }))
+const cards = () => cardsIn(screen.getByRole('region', { name: 'Recommendations' }))
 
 describe('blend recommendations', () => {
   it("suggests movies someone loved that someone else hasn't ranked, naming who loved them", async () => {
@@ -53,12 +54,26 @@ describe('blend recommendations', () => {
     )
   })
 
-  it('sections the picks by how many members loved them', async () => {
+  it('puts what someone loved in "Recommended for your group" and the rest in "Discoveries", keeping the order', async () => {
     await openBlend()
     await waitFor(() => expect(cards().length).toBe(3))
 
-    const one = recs().getByRole('group', { name: 'Loved by one of you' })
-    expect(within(one).getAllByRole('button').filter((b) => b.classList.contains('rec'))).toHaveLength(2)
+    const loved = recs().getByRole('region', { name: 'Recommended for your group' })
+    expect(within(loved).getByText('Loved by one of you')).toBeTruthy()
+    expect(cardsIn(loved).map((c) => c.meta).sort()).toEqual(['Loved by Alice_99', 'Loved by bob'])
+    const found = recs().getByRole('region', { name: 'Discoveries for your group' })
+    expect(cardsIn(found)).toEqual([{ title: title('spider-man-into-the-spider-verse-2018'), meta: `Like ${title(C)}, a group favorite` }])
+    // The blend page shows the API's order inside each row.
+    const api = await (await backend.fetch(`/api/blends/recommendations?id=${blendId}`, { headers: { Authorization: `Bearer ${backend.browser.session.access_token}` } })).json()
+    const lovedOrder = api.results.filter((r) => r.lovedCount > 0).map((r) => r.movie.title)
+    expect(cardsIn(loved).map((c) => c.title)).toEqual(lovedOrder)
+  })
+
+  it('opens the existing movie details from a poster', async () => {
+    const { user } = await openBlend()
+    await waitFor(() => expect(cards().length).toBe(3))
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${title(C)}`) }))
+    expect(await screen.findByRole('dialog', { name: new RegExp(title(C)) })).toBeTruthy()
   })
 
   it('leaves out movies everyone already ranked', async () => {

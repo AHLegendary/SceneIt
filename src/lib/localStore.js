@@ -48,6 +48,8 @@ export function movieFromDb(row) {
       if (!known.genres.length && Array.isArray(row.genres)) known.genres = row.genres
       if (!known.overview && row.overview?.trim()) known.overview = row.overview.trim()
       if (!known.backdrop_path && row.backdrop_path) known.backdrop_path = row.backdrop_path
+      // Release dates move; the latest answer wins.
+      if (row.release_date) known.release_date = row.release_date
     }
     return known
   }
@@ -62,6 +64,9 @@ export function movieFromDb(row) {
     backdrop_path: row.backdrop_path || null,
     overview: row.overview?.trim() || null,
   }
+  // "YYYY-MM-DD" when known (upcoming movies, anything from the API or the
+  // `movies` table); see releaseDates.js.
+  if (row.release_date) movie.release_date = row.release_date
   EXTRA.set(movie.id, movie)
   return movie
 }

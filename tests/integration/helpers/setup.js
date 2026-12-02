@@ -1,5 +1,6 @@
 // Runs before every integration test file (see vite.config.js).
 import { afterEach, beforeEach, vi } from 'vitest'
+import { clearBlendCaches } from '../../../api/_lib/blendInsights.js'
 import { cleanup, configure } from '@testing-library/react'
 
 // Searches are debounced and some flows chain a few requests: allow for it.
@@ -106,6 +107,8 @@ beforeEach(() => {
     throw new Error(`Real network request in an integration test: ${String(input?.url ?? input)}`)
   })
   polyfill()
+  // Blend insights are cached per server process; ids repeat between tests.
+  clearBlendCaches()
   window.location.hash = ''
   // History entries are tagged for back-button restoration (lib/navMemory.js);
   // the jsdom window lives for the whole file, so start each test untagged.

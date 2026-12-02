@@ -113,7 +113,7 @@ export class FakeBackend {
     this.reports = [] // { id, reporter_id, target_type, target_id, reason, created_at, target_user_id, review_id, target_body, status, resolved_by, resolved_at }
     this.review_likes = [] // { review_id, user_id, created_at } (20261201000000_community_likes_search)
     this.comment_likes = [] // { comment_id, user_id, created_at }
-    this.blends = [] // { id, owner_id, created_at }
+    this.blends = [] // { id, owner_id, name, created_at }
     this.blend_members = [] // { blend_id, user_id, joined_at }
     this.blend_invites = [] // { id, blend_id, inviter_id, invitee_id, status, created_at, expires_at }
     this.rate_limit_events = [] // { user_id, kind, created_at }: only the rate limit trigger touches it
@@ -139,7 +139,7 @@ export class FakeBackend {
     this.clockBase = Date.now()
     this.closed = false // set after a test ends: late requests never answer
 
-    this.tmdb = { movies: [], people: [], trending: [], recommendations: new Map(), providers: new Map(), down: false, failing: new Set() }
+    this.tmdb = { movies: [], people: [], trending: [], upcoming: [], recommendations: new Map(), providers: new Map(), down: false, failing: new Set() }
     // OMDb: payloads by IMDb id, plus switches for a dead service and a used-up daily limit.
     this.omdb = { ratings: new Map(), down: false, limitReached: false }
     this.seedCatalogMovies()
@@ -202,11 +202,13 @@ export class FakeBackend {
 
   // A movie that isn't in the catalog (what live search finds). Adds it to the
   // fake TMDb (search, details) and, with { saved: true }, to the movies table.
-  addTmdbMovie({ id, title, year = 2020, genres = ['Drama'], overview = `${title} overview.`, runtime = 100, director = 'Jane Director', cast = ['Actor One', 'Actor Two'], saved = false, trending = false, poster_path = `/p${id}.jpg`, vote_average = 7.5, vote_count = 5000, imdb_id = null } = {}) {
+  // release_date: TMDb's primary release date (default June 1 of `year`).
+  // upcoming: also listed by TMDb's /movie/upcoming (in the order added).
+  addTmdbMovie({ id, title, year = 2020, release_date = `${year}-06-01`, genres = ['Drama'], overview = `${title} overview.`, runtime = 100, director = 'Jane Director', cast = ['Actor One', 'Actor Two'], saved = false, trending = false, upcoming = false, poster_path = `/p${id}.jpg`, vote_average = 7.5, vote_count = 5000, imdb_id = null } = {}) {
     const raw = {
       id,
       title,
-      release_date: `${year}-06-01`,
+      release_date,
       poster_path,
       backdrop_path: `/b${id}.jpg`,
       genre_ids: [],
@@ -225,7 +227,8 @@ export class FakeBackend {
     }
     this.tmdb.movies.push(raw)
     if (trending) this.tmdb.trending.push(raw)
-    if (saved) this.movies.push({ tmdb_id: id, title, year, poster_path, genres, overview })
+    if (upcoming) this.tmdb.upcoming.push(raw)
+    if (saved) this.movies.push({ tmdb_id: id, title, year, poster_path, genres, overview, release_date: release_date || null })
     return raw
   }
 
@@ -286,7 +289,7 @@ export class FakeBackend {
   // Seeding skips create_blend's checks (15 rankings, friends only, 5 members).
   addBlend(owner, members = []) {
     const id = this.id()
-    this.blends.push({ id, owner_id: owner.id, created_at: this.now() })
+    this.blends.push({ id, owner_id: owner.id, name: null, created_at: this.now() })
     for (const user of [owner, ...members]) this.blend_members.push({ blend_id: id, user_id: user.id, joined_at: this.now() })
     return id
   }
@@ -499,6 +502,11 @@ export class FakeBackend {
     if (!this.movies.some((m) => m.tmdb_id === movieId)) {
       throw pgError('insert or update on table "rankings" violates foreign key constraint "rankings_movie_id_fkey"', '23503')
     }
+    // The rankings_require_released trigger (20261202031000): no new ranking
+    // before release; reranking one you already have is fine (20261202033000).
+    const release = this.movies.find((m) => m.tmdb_id === movieId)?.release_date
+    const reranking = this.rankings.some((r) => r.user_id === uid && r.movie_id === movieId)
+    if (release && release > this.todayUtc() && !reranking) throw pgError("This movie isn't out yet. You can rank it after it's released.", '23514')
 
     const mine = () => this.rankings.filter((r) => r.user_id === uid)
     let firstRanked = null
@@ -1124,8 +1132,10 @@ export class FakeBackend {
         const members = this.blend_members.filter((m) => m.blend_id === blend.id)
         return {
           blend_id: blend.id,
+          name: blend.name ?? null,
           owner_id: blend.owner_id,
           owner_username: username(blend.owner_id),
+          member_ids: members.map((m) => m.user_id),
           member_usernames: members.map((m) => username(m.user_id)),
           member_count: members.length,
           joined_at: members.find((m) => m.user_id === uid).joined_at,
@@ -1147,17 +1157,63 @@ export class FakeBackend {
       }))
   }
 
-  // get_blend_sent_invites: the owner's invites for one blend (any status).
+  // get_blend_sent_invites: the owner's invites for one blend (any status but
+  // accepted; a pending one past its date reads 'expired'; current members left out).
   getBlendSentInvites(uid, blendId) {
     if (this.blends.find((b) => b.id === blendId)?.owner_id !== uid) return []
+    const now = new Date() // same clock as getMyBlendInvites and the invites' expires_at
     return this.blend_invites
-      .filter((i) => i.blend_id === blendId)
+      .filter((i) => i.blend_id === blendId && i.status !== 'accepted')
+      .filter((i) => !this.blend_members.some((m) => m.blend_id === blendId && m.user_id === i.invitee_id))
       .map((i) => ({
         invite_id: i.id,
         invitee_id: i.invitee_id,
         invitee_username: this.profiles.find((p) => p.id === i.invitee_id)?.username ?? null,
-        status: i.status,
+        status: i.status === 'pending' && new Date(i.expires_at) <= now ? 'expired' : i.status,
+        created_at: i.created_at,
+        expires_at: i.expires_at,
       }))
+  }
+
+  // Ports of 20261202010000_blend_management.sql: owner-only management.
+  lockOwnedBlend(uid, blendId) {
+    if (!uid) throw pgError('Not signed in', '28000')
+    const blend = this.blends.find((b) => b.id === blendId)
+    if (!blend || !this.isBlendMember(uid, blendId)) throw pgError('blend_not_found', 'P0002')
+    if (blend.owner_id !== uid) throw pgError('not_blend_owner', '42501')
+    return blend
+  }
+
+  renameBlend(uid, blendId, name) {
+    const blend = this.lockOwnedBlend(uid, blendId)
+    const clean = String(name ?? '').replace(/\s+/g, ' ').trim() || null
+    // char_length counts code points; blend_name_visible strips invisible characters.
+    const invisible = /[\s\u00AD\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0]|\u034F|\p{Variation_Selector}/gu
+    if (clean && ([...clean].length > 40 || clean.replace(invisible, '') === '')) throw pgError('name_invalid', '22023')
+    blend.name = clean
+    return clean
+  }
+
+  removeBlendMember(uid, blendId, userId) {
+    this.lockOwnedBlend(uid, blendId)
+    if (!userId || userId === uid) throw pgError('cannot_remove_owner', '22023')
+    const before = this.blend_members.length
+    this.blend_members = this.blend_members.filter((m) => !(m.blend_id === blendId && m.user_id === userId))
+    if (this.blend_members.length === before) throw pgError('not_member', 'P0002')
+    for (const i of this.blend_invites) {
+      if (i.blend_id === blendId && i.inviter_id === userId && i.status === 'pending') this.setBlendInviteStatus(i, 'cancelled')
+    }
+    return null
+  }
+
+  cancelBlendInvite(uid, inviteId) {
+    if (!uid) throw pgError('Not signed in', '28000')
+    const invite = this.blend_invites.find((i) => i.id === inviteId)
+    if (!invite) throw pgError('invite_invalid', 'P0001')
+    this.lockOwnedBlend(uid, invite.blend_id)
+    if (invite.status !== 'pending') throw pgError('invite_invalid', 'P0001')
+    this.setBlendInviteStatus(invite, 'cancelled')
+    return null
   }
 
   // invite_to_blend: owner invites a friend to a blend with room.
@@ -1166,6 +1222,10 @@ export class FakeBackend {
     if (!blend) throw pgError('blend_not_found', 'P0001')
     if (blend.owner_id !== uid) throw pgError('not_blend_owner', 'P0001')
     if (this.blend_members.filter((m) => m.blend_id === blendId).length >= 5) throw pgError('blend_full', 'P0001')
+    // An old invite past its date no longer counts as open (same as the SQL).
+    for (const i of this.blend_invites) {
+      if (i.blend_id === blendId && i.invitee_id === inviteeId && i.status === 'pending' && new Date(i.expires_at) <= new Date()) i.status = 'expired'
+    }
     if (this.blend_invites.some((i) => i.blend_id === blendId && i.invitee_id === inviteeId && i.status === 'pending')) {
       throw pgError('already_invited', 'P0001')
     }
@@ -1201,6 +1261,9 @@ export class FakeBackend {
 
   // respond_to_blend_invite: accepting joins the blend. Returns the blend id.
   respondToBlendInvite(uid, inviteId, accept) {
+    // Lost the race for the last seat: the winner's join expired this invite.
+    const lost = this.blend_invites.find((i) => i.id === inviteId && i.invitee_id === uid && i.status === 'expired')
+    if (lost && this.blend_members.filter((m) => m.blend_id === lost.blend_id).length >= 5) throw pgError('blend_full', 'P0001')
     const invite = this.blend_invites.find((i) => i.id === inviteId && i.invitee_id === uid && i.status === 'pending')
     if (!invite) throw pgError('invite_invalid', 'P0001')
     if (new Date(invite.expires_at) <= new Date()) throw pgError('invite_expired', 'P0001')
@@ -1209,6 +1272,12 @@ export class FakeBackend {
       this.blend_members.push({ blend_id: invite.blend_id, user_id: uid, joined_at: this.now() })
     }
     this.setBlendInviteStatus(invite, accept ? 'accepted' : 'declined')
+    // expire_invites_when_blend_full: a full blend's other open invites expire.
+    if (accept && this.blend_members.filter((m) => m.blend_id === invite.blend_id).length >= 5) {
+      for (const other of this.blend_invites) {
+        if (other.blend_id === invite.blend_id && other.status === 'pending') this.setBlendInviteStatus(other, 'expired')
+      }
+    }
     return invite.blend_id
   }
 
@@ -1353,9 +1422,12 @@ export class FakeBackend {
   // Port of get_leaderboard (latest version, in the ranking_categories migration).
   // 20261201000000: period 'all' (no window), an optional genre (ranked within
   // it) and each movie's genres.
+  // 20261202030000: unknown periods and categories are an error (22023), not
+  // an empty board; All Time has no lower bound.
   getLeaderboard(period = 'weekly', category = 'highest', limit = 10, genre = null) {
     const days = { weekly: 7, monthly: 30, all: Infinity }[period]
-    if (!days) return []
+    if (!days) throw pgError(`get_leaderboard: unknown period ${period === null ? 'NULL' : `'${period}'`}`, '22023')
+    if (!['highest', 'watched'].includes(category)) throw pgError(`get_leaderboard: unknown category ${category === null ? 'NULL' : `'${category}'`}`, '22023')
     const cutoff = days === Infinity ? -Infinity : Date.now() - days * 86400000
 
     const scored = this.userMovieScores()
@@ -1379,6 +1451,33 @@ export class FakeBackend {
       (category === 'watched' ? b.rankers - a.rankers : 0) || b.score - a.score || b.rankers - a.rankers || a.title.localeCompare(b.title),
     )
     const cap = Math.min(Math.max(limit ?? 10, 1), 100)
+    return rows.slice(0, cap).map((row, i) => ({ ...row, rank: i + 1 }))
+  }
+
+  // Today's date in UTC ('YYYY-MM-DD'), the "is it out yet" line used by
+  // 20261202031000_upcoming_bookmarks.
+  todayUtc() {
+    return new Date(Date.now()).toISOString().slice(0, 10)
+  }
+
+  // Port of get_popular_upcoming (20261202031000_upcoming_bookmarks): movies
+  // not out yet, by distinct users with them on their watchlist; ties go to
+  // the earliest release date, then the lowest TMDb id. At most 50.
+  getPopularUpcoming(limit = 50) {
+    const today = this.todayUtc()
+    const savers = new Map()
+    for (const w of this.watchlist) {
+      const movie = this.movies.find((m) => m.tmdb_id === w.movie_id)
+      if (!movie?.release_date || !(movie.release_date > today)) continue
+      if (!savers.has(movie.tmdb_id)) savers.set(movie.tmdb_id, new Set())
+      savers.get(movie.tmdb_id).add(w.user_id)
+    }
+    const rows = [...savers].map(([id, users]) => {
+      const m = this.movies.find((x) => x.tmdb_id === id)
+      return { movie_id: id, title: m.title, year: m.year ?? null, poster_path: m.poster_path ?? null, genres: m.genres ?? [], release_date: m.release_date, bookmarks: users.size }
+    })
+    rows.sort((a, b) => b.bookmarks - a.bookmarks || a.release_date.localeCompare(b.release_date) || a.movie_id - b.movie_id)
+    const cap = Math.min(Math.max(limit ?? 50, 1), 50)
     return rows.slice(0, cap).map((row, i) => ({ ...row, rank: i + 1 }))
   }
 
@@ -1498,6 +1597,12 @@ export class FakeBackend {
       return jsonResponse(200, { id: person.id, cast: person.credits })
     }
     if (path === '/trending/movie/week') return jsonResponse(200, { results: t.trending })
+    // 20 per page, like TMDb. The list is whatever was added with
+    // upcoming: true, released or not (the real list carries recent releases).
+    if (path === '/movie/upcoming') {
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1))
+      return jsonResponse(200, { page, results: t.upcoming.slice((page - 1) * 20, page * 20), total_pages: Math.ceil(t.upcoming.length / 20) })
+    }
 
     const recs = /^\/movie\/(\d+)\/recommendations$/.exec(path)
     if (recs) {
@@ -1623,6 +1728,12 @@ class FakeClient {
           return { data: b.createBlend(uid, args.p_friend_ids), error: null }
         case 'respond_to_blend_invite':
           return { data: b.respondToBlendInvite(uid, args.p_invite_id, args.p_accept), error: null }
+        case 'rename_blend':
+          return { data: b.renameBlend(uid, args.p_blend_id, args.p_name), error: null }
+        case 'remove_blend_member':
+          return { data: b.removeBlendMember(uid, args.p_blend_id, args.p_user_id), error: null }
+        case 'cancel_blend_invite':
+          return { data: b.cancelBlendInvite(uid, args.p_invite_id), error: null }
         case 'get_notifications':
           return { data: b.getNotifications(uid, args.p_limit ?? 30), error: null }
         case 'open_notification':
@@ -1658,8 +1769,10 @@ class FakeClient {
         case 'remove_my_watched_with':
           if (!uid) return { data: null, error: pgError('permission denied for function remove_my_watched_with', '42501') }
           return { data: b.removeMyWatchedWith(uid, args.p_user_id, args.p_movie_id), error: null }
+        case 'get_popular_upcoming':
+          return { data: b.getPopularUpcoming(args.p_limit ?? 50), error: null }
         case 'get_leaderboard':
-          return { data: b.getLeaderboard(args.p_period, args.p_category, args.p_limit, args.p_genre ?? null), error: null }
+          return { data: b.getLeaderboard(args.p_period ?? 'weekly', args.p_category ?? 'highest', args.p_limit, args.p_genre ?? null), error: null }
         case 'claim_omdb_call':
           // Revoked from the browser's roles; only the service role may call it.
           if (!ctx.service) return { data: null, error: pgError('permission denied for function claim_omdb_call', '42501') }
@@ -1928,7 +2041,9 @@ class Query {
     switch (this.table) {
       case 'profiles': return b.canView(ctx.uid, row.id)
       case 'rankings': return b.canView(ctx.uid, row.user_id)
-      case 'watchlist': return b.canView(ctx.uid, row.user_id)
+      // 20261202032000: someone else's bookmark on an unreleased movie stays private.
+      case 'watchlist': return (ctx.uid !== null && row.user_id === ctx.uid)
+        || (b.canView(ctx.uid, row.user_id) && !((b.movies.find((m) => m.tmdb_id === row.movie_id)?.release_date ?? '') > b.todayUtc()))
       case 'friendships': return ctx.uid !== null && (row.requester_id === ctx.uid || row.addressee_id === ctx.uid)
       case 'reviews': return b.reviewVisible(ctx.uid, row)
       case 'review_comments': return b.commentVisible(ctx.uid, row)

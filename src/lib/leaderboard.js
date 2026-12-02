@@ -33,11 +33,16 @@ export function rowsToLeaderboard(rows) {
 // category: 'highest' = best community score, 'watched' = most users ranked
 // it. genre (optional, e.g. 'Drama') limits the board to that genre, ranked
 // within it. Throws an Error with a user-facing message if the request fails.
+//
+// p_genre is always sent (null = all genres). That pins the call to the
+// four-argument get_leaderboard, the one that knows 'all': a database still on
+// the older three-argument version answers with an error (shown with a retry)
+// instead of quietly returning an empty All Time board.
+// (20261202030000_leaderboard_all_time.)
 export async function fetchLeaderboard(period = 'weekly', category = 'highest', limit = 10, genre = null) {
   if (!BOARD_PERIODS.includes(period)) throw new Error(`Unknown leaderboard period: ${period}`)
   if (!CATEGORIES.includes(category)) throw new Error(`Unknown leaderboard category: ${category}`)
-  const args = { p_period: period, p_category: category, p_limit: limit }
-  if (genre) args.p_genre = genre
+  const args = { p_period: period, p_category: category, p_limit: limit, p_genre: genre || null }
   const { data, error } = await supabase.rpc('get_leaderboard', args)
   if (error) throw new Error(LEADERBOARD_ERROR)
   return rowsToLeaderboard(data)

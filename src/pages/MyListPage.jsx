@@ -4,6 +4,7 @@ import Icon from '../components/Icon.jsx'
 import Poster from '../components/Poster.jsx'
 import { tierRanks } from '../features/ranking/binaryInsertion.js'
 import Segmented from '../components/Segmented.jsx'
+import UpcomingSection from '../features/upcoming/UpcomingSection.jsx'
 import {
   categoryOfMovie,
   countByCategory,
@@ -197,6 +198,10 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
           )}
         </ol>
       )}
+
+      {/* Bookmarked movies that aren't out yet. Below the ranked list, so the
+          list keeps its place. */}
+      <UpcomingSection onOpen={onOpen} />
     </section>
   )
 }

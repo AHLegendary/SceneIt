@@ -4,7 +4,7 @@ import Icon from './Icon.jsx'
 import Logo from './Logo.jsx'
 import NotificationBell from './NotificationBell.jsx'
 import SearchBar from './SearchBar.jsx'
-import { BLEND_MIN_RANKINGS } from '../features/blends/blends.js'
+import { BLEND_MIN_RANKINGS, openInvites } from '../features/blends/blends.js'
 import { useBlends } from '../features/blends/useBlends.js'
 import { RECS_UNLOCK } from '../features/recommendations/recommend.js'
 import { NAV_PAGES, PROFILE_SHORTCUTS } from '../lib/pages.js'
@@ -12,7 +12,7 @@ import { signOut } from '../lib/supabaseStore.js'
 import { useFriendGroups } from '../lib/useFriends.js'
 import { useMyTiers } from '../lib/useMyList.js'
 
-const NAV_ICONS = { home: 'home', community: 'chart', blends: 'people' }
+const NAV_ICONS = { home: 'home', community: 'chart', blends: 'users' }
 
 // Header: Logo | search | Home · Community · Movie Blend · For You · bell · Profile
 // (or Log in / Sign up). For You and the notification bell only show when logged
@@ -24,7 +24,8 @@ export default function TopNav({ current, account, onNavigate, onOpen, onRank, o
   const signedIn = account.status === 'ready' || account.status === 'error'
   const checking = account.status === 'loading' && !account.user
   const requests = useFriendGroups().incoming.length
-  const blendInvites = useBlends().invites.length
+  // Pending invites only: one that expired while the page was open no longer counts.
+  const blendInvites = openInvites(useBlends().invites).length
   const rankedCount = useMyTiers().reduce((n, tier) => n + tier.length, 0)
   // Same "6/15" progress as For You. An invite means you can join without
   // creating, so the unread-invite badge wins over the lock.
@@ -55,7 +56,7 @@ export default function TopNav({ current, account, onNavigate, onOpen, onRank, o
                 </span>
               )}
               {page.id === 'blends' && blendInvites > 0 && (
-                <span className="badge" aria-label={`${blendInvites} pending blend ${blendInvites === 1 ? 'invite' : 'invites'}`}>
+                <span className="badge badge--count" aria-label={`${blendInvites} pending blend ${blendInvites === 1 ? 'invite' : 'invites'}`}>
                   {blendInvites > 9 ? '9+' : blendInvites}
                 </span>
               )}
