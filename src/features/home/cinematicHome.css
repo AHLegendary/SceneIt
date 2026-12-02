@@ -340,8 +340,10 @@
   left: 50%;
   top: 44%;
   z-index: 2;
-  width: max(40px, calc(var(--s) * 54));
-  height: max(40px, calc(var(--s) * 54));
+  /* small and centered like the reference (about 44px on a 255px card), so
+     most of the card body still opens the details */
+  width: clamp(36px, calc(var(--s) * 44), 48px);
+  height: clamp(36px, calc(var(--s) * 44), 48px);
   display: grid;
   place-items: center;
   padding: 0;
@@ -358,7 +360,7 @@
   transform: translate(-50%, -50%) scale(0.9);
   transition: opacity 0.18s var(--ease), transform 0.18s var(--ease), background-color 0.18s var(--ease);
 }
-.ch-play svg { width: 46%; height: 46%; margin-left: 8%; }
+.ch-play svg { width: 48%; height: 48%; margin-left: 8%; }
 .ch-tilt:hover .ch-play,
 .ch-tilt:focus-within .ch-play {
   opacity: 1;
