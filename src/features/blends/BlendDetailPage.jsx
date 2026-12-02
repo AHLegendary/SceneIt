@@ -25,13 +25,8 @@ function returnToBlends() {
   window.location.hash = '/blends'
 }
 
-// The curved glass frame around the blend's header (a gently curved cinema
-// screen). Same path for the mask and the lit edge.
-const HERO_PATH =
-  'M .02 .1 Q .5 -.06 .975 .04 Q .995 .04 .996 .14 L .989 .87 Q .986 .985 .965 .985 Q .5 .86 .035 .955 Q .014 .958 .012 .86 L .004 .19 Q .003 .105 .02 .1 Z'
-
 // One blend: header with members and compatibility, leaving, the owner's
-// Manage group, and the two recommendation rows.
+// Manage Blend, and the two recommendation rows.
 export default function BlendDetailPage({ blendId, onOpen }) {
   const userId = useAccount().user?.id ?? null
   const storeBlend = useBlends().blends.find((b) => b.id === blendId) ?? null
@@ -87,7 +82,7 @@ export default function BlendDetailPage({ blendId, onOpen }) {
   if (!loaded) {
     return (
       <section className="mb mb--detail">
-        <BlendScene variant="detail" />
+        <BlendScene />
         <div className="mb-wrap">
           <div className="notice" role="status"><span>Loading this blend…</span></div>
         </div>
@@ -98,7 +93,7 @@ export default function BlendDetailPage({ blendId, onOpen }) {
   if (loaded.error) {
     return (
       <section className="mb mb--detail">
-        <BlendScene variant="detail" />
+        <BlendScene />
         <div className="mb-wrap">
           <div className="notice notice--error" role="alert">
             <span>{loaded.error}</span>
@@ -116,25 +111,17 @@ export default function BlendDetailPage({ blendId, onOpen }) {
   const owner = members.find((m) => m.isOwner) ?? null
   const isOwner = Boolean(owner && owner.id === userId)
   const name = blendDisplayName(storeBlend?.name, members.map((m) => m.username))
-  const coverMovies = [...rows.loved, ...rows.discoveries].slice(0, 3).map((r) => r.movie)
 
   return (
     <section className="mb mb--detail" aria-labelledby="mb-blend-title">
-      <BlendScene variant="detail" />
-      <div className="mb-wrap mb-wrap--detail">
+      <BlendScene />
+      <div className="mb-wrap">
         <a className="mb-back" href="#/blends"><KitIcon name="back" size={18} />Movie Blend</a>
 
         <header className="mb-hero">
-          <span className="mb-hero__glass" aria-hidden="true" />
-          <svg className="mb-hero__frame" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-            <path className="mb-hero__glow" d={HERO_PATH} />
-            <path className="mb-hero__edge" d={HERO_PATH} />
-          </svg>
-          <div className="mb-hero__cover-wrap">
-            <BlendCover movies={coverMovies} className="mb-hero__cover" />
-          </div>
+          <BlendCover blendId={blendId} className="mb-hero__cover" />
           <div className="mb-hero__meta">
-            <h1 className={`mb-hero__title${name.length > 24 ? ' mb-hero__title--long' : ''}`} id="mb-blend-title" title={name}>{name}</h1>
+            <h1 className="mb-hero__title" id="mb-blend-title" title={name}>{name}</h1>
             <p className="mb-meta">
               <span className="mb-meta__item">{members.length} of {BLEND_MAX_MEMBERS} people</span>
               {owner && (
@@ -161,7 +148,7 @@ export default function BlendDetailPage({ blendId, onOpen }) {
             {isOwner && (
               <button type="button" className="mb-btn mb-btn--outline" aria-haspopup="dialog" onClick={() => setManaging(true)}>
                 <KitIcon name="manage" size={22} />
-                Manage group
+                Manage Blend
               </button>
             )}
           </div>

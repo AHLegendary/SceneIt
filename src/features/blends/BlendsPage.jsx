@@ -72,7 +72,7 @@ export default function BlendsPage({ onRank }) {
 
   return (
     <section className="mb mb--overview" aria-labelledby="mb-title">
-      <BlendScene variant="overview" />
+      <BlendScene />
       <div className="mb-wrap">
         <header className="mb-head">
           <div>
@@ -218,7 +218,6 @@ function formatDate(iso) {
 function InviteCard({ invite, busy, disabled, onRespond }) {
   return (
     <li className="mb-glass mb-invite">
-      <span className="mb-invite__film" aria-hidden="true" />
       <span className="mb-invite__avatar" aria-hidden="true">{invite.inviterUsername.charAt(0).toUpperCase()}</span>
       <span className="mb-invite__info">
         <span className="mb-invite__name">{invite.inviterUsername} invited you</span>
@@ -258,7 +257,7 @@ function BlendCard({ blend, summary, summaryStatus }) {
 
   return (
     <li className="mb-glass mb-card">
-      <BlendCover movies={preview} className="mb-card__cover" />
+      <BlendCover blendId={blend.id} className="mb-card__cover" />
       <div className="mb-card__meta">
         <h3 className="mb-card__name" title={name}>{name}</h3>
         <p className="mb-meta">
