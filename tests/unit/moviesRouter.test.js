@@ -11,6 +11,7 @@ vi.mock('../../api/_lib/movies/recommendations.js', () => fake('recommendations'
 vi.mock('../../api/_lib/movies/search.js', () => fake('search'));
 vi.mock('../../api/_lib/movies/trending.js', () => fake('trending'));
 vi.mock('../../api/_lib/movies/upcoming.js', () => fake('upcoming'));
+vi.mock('../../api/_lib/movies/videos.js', () => fake('videos'));
 
 const { default: router, ROUTES, movieSegments } = await import('../../api/movies/[...path].js');
 

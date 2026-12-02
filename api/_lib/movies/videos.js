@@ -1,5 +1,5 @@
-import { tmdbFetch } from '../_lib/tmdb.js';
-import { languageOf, pickTrailer } from '../../src/lib/trailerPick.js';
+import { tmdbFetch } from '../tmdb.js';
+import { languageOf, pickTrailer } from '../../../src/lib/trailerPick.js';
 
 // GET /api/movies/videos?ids=157336,27205&lang=en
 //

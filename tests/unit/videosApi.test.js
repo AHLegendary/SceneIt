@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import handler, { clearVideoCache, MAX_IDS } from '../../api/movies/videos.js'
+import handler, { clearVideoCache, MAX_IDS } from '../../api/_lib/movies/videos.js'
 
 function mockRes() {
   const res = { headers: {} }
