@@ -203,6 +203,14 @@
 .notif__row strong { color: var(--ink); font-weight: 700; }
 .notif__time { color: var(--ink-3); white-space: nowrap; }
 .notif__preview { color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Friend tagging: "Remove tag" on mention / watched-with rows, and its Undo */
+.notif__item--tag { position: relative; }
+.notif__item--tag .notif__row { padding-bottom: 30px; }
+.notif__item--tag > .notif__untag { position: absolute; right: 12px; bottom: 8px; }
+.notif__untag { font-size: 12.5px; font-weight: 700; color: var(--ink-2); padding: 2px 6px; border-radius: 6px; }
+.notif__untag:hover, .notif__untag:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.notif__row--untagged { align-items: center; color: var(--ink-2); font-size: 14px; }
+.notif__row--untagged .notif__untag { margin-left: auto; }
 .notif__gone { width: min(380px, 100%); text-align: center; }
 .notif__gonetext { font-size: 17px; font-weight: 700; }
 
@@ -1413,6 +1421,121 @@
 .reviewbox__count.is-near { color: var(--danger); font-weight: 700; }
 .reviewbox__error { font-size: 13px; color: #ffb3bb; }
 
+/* @mention autocomplete and links, "Watched with" tags (friend tagging:
+   components/MentionAutocomplete.jsx, MentionText.jsx, WatchedWithField.jsx) */
+.reviewbox--mentions { position: relative; }
+.mention-pop {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  left: 0;
+  width: min(300px, 100%);
+  margin: 0;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid rgb(var(--accent-rgb) / 0.35);
+  background: rgb(13 21 35 / 0.97);
+  box-shadow: var(--shadow-md), 0 0 22px rgb(var(--accent-rgb) / 0.12);
+  text-align: left;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: fade var(--fast) var(--ease);
+}
+.mention-pop__list { display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--pop-max, 294px) - 14px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.mention-pop__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mention-pop__item.is-active { background: rgb(var(--accent-rgb) / 0.14); border-color: rgb(var(--accent-rgb) / 0.4); }
+.mention-pop__who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.mention-pop__name { font-size: 15px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-pop__meta { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-pop__note { margin: 0; padding: 10px 12px; font-size: 14px; color: var(--ink-2); }
+.mention-pop__note strong { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
+
+/* An @mention inside review or comment text: a cyan pill link */
+.mention {
+  padding: 0 0.35em;
+  border: 1px solid rgb(var(--accent-rgb) / 0.55);
+  border-radius: var(--r-pill);
+  background: rgb(var(--accent-rgb) / 0.08);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.mention:hover { background: rgb(var(--accent-rgb) / 0.18); color: var(--accent-2); }
+.mention:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.withfield { position: relative; display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+.withfield__label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.withfield__label svg { color: var(--accent); }
+.withfield__opt { font-weight: 500; color: var(--ink-3); }
+.withfield__box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 42px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line-2);
+  background: var(--surface-2);
+  cursor: text;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+.withfield__box:focus-within { border-color: var(--accent); box-shadow: var(--glow); }
+.withfield__box.is-invalid { border-color: var(--danger); }
+.withfield__box.is-disabled { opacity: 0.6; }
+.withfield__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 4px 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgb(var(--accent-rgb) / 0.55);
+  background: rgb(var(--accent-rgb) / 0.1);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.withfield__remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--ink-2);
+}
+.withfield__remove:hover, .withfield__remove:focus-visible { color: var(--ink); background: rgb(var(--accent-rgb) / 0.2); }
+.withfield__input {
+  flex: 1 1 140px;
+  min-width: 0;
+  height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+}
+.withfield__input:focus { outline: none; }
+.withfield__input::placeholder { color: var(--ink-3); }
+.withfield .mention-pop { top: calc(100% - 2px); }
+@media (max-width: 480px) {
+  .mention-pop { width: 100% !important; left: 0 !important; }
+  .mention-pop__item { min-height: 52px; }
+}
+
 /* Profile picture, or the initial when there isn't one (components/Avatar.jsx) */
 .avatar {
   width: var(--size, 32px);
@@ -2287,3 +2410,5 @@ a.comment__name:hover { color: var(--accent); }
     100% { -webkit-mask-position: 0 100%; mask-position: 0 100%; transform: translateY(-10px) scale(0.98); }
   }
 }
+/* A soft ring on suggestion avatars, like the storyboard (friend tagging) */
+.mention-pop__item .avatar { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35); }

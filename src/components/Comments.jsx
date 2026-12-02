@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Avatar from './Avatar.jsx'
 import LikeButton from './LikeButton.jsx'
+import MentionText from './MentionText.jsx'
 import ReportControl from './ReportControl.jsx'
 import ReviewEditor from './ReviewEditor.jsx'
 import { moderateText } from '../lib/moderation.js'
@@ -175,7 +176,7 @@ function Comment({ comment, viewerId, reviewAuthorId, canWrite, canReply = false
             rows={3}
           />
         ) : (
-          <p className="comment__body">{comment.body}</p>
+          <p className="comment__body"><MentionText kind="comment" id={comment.id} text={comment.body} /></p>
         )}
 
         {error && <p className="reviewbox__error" role="alert">{error}</p>}
@@ -285,6 +286,7 @@ function Composer({ label, placeholder, submitLabel, initial = '', onSubmit, onC
         error={error}
         disabled={busy}
         autoFocus={autoFocus}
+        mentions
       />
       <div className="composer__actions">
         {onCancel && (

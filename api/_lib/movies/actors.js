@@ -1,4 +1,4 @@
-import { tmdbFetch, toMovie } from '../_lib/tmdb.js';
+import { tmdbFetch, toMovie } from '../tmdb.js';
 
 const MAX_QUERY_LENGTH = 100;
 const MAX_PEOPLE = 3;

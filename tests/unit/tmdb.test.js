@@ -1,7 +1,7 @@
   import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
   import { toMovie, tmdbFetch } from '../../api/_lib/tmdb.js';
-  import searchHandler from '../../api/movies/search.js';
-  import detailsHandler from '../../api/movies/[id].js';
+  import searchHandler from '../../api/_lib/movies/search.js';
+  import detailsHandler from '../../api/_lib/movies/detail.js';
 
   function mockRes() {
     const res = {};

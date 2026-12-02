@@ -44,7 +44,7 @@ describe('server-side text checks', () => {
 
   it('refuses a flagged comment that skipped the browser check, and shows the usual message', async () => {
     const { user } = await openReview(review)
-    await user.type(await screen.findByRole('textbox', { name: 'Add a comment' }), 'just kys')
+    await user.type(await screen.findByRole('combobox', { name: 'Add a comment' }), 'just kys')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(FLAGGED)
@@ -56,7 +56,7 @@ describe('server-side text checks', () => {
     const mine = backend.addComment(alice, review, { body: 'Original' })
     const { user } = await openReview(review)
     await user.click(await screen.findByRole('button', { name: 'Edit comment by Alice_99' }))
-    const box = screen.getByRole('textbox', { name: /Edit/i })
+    const box = screen.getByRole('combobox', { name: /Edit/i })
     type(box, 'go kys')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
@@ -113,7 +113,7 @@ describe('hidden reviews', () => {
     expect(banner.textContent).toBe('Hidden by a moderator. Only you can see this. Reason: Off topic')
     expect(screen.getByText('A masterpiece.')).toBeTruthy()
     await screen.findByText('I agree.') // the comments are still there for the author
-    expect(screen.queryByRole('textbox', { name: 'Add a comment' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Add a comment' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Comment' })).toBeNull()
   })
 
@@ -122,7 +122,7 @@ describe('hidden reviews', () => {
     await ready({ loggedIn: true })
     await screen.findByRole('heading', { level: 1, name: `Review of ${DUNE.title}` })
     expect((await screen.findByRole('status')).textContent).toBe('Hidden Reason: Off topic')
-    expect(screen.queryByRole('textbox', { name: 'Add a comment' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Add a comment' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Report/ })).toBeNull()
   })
 

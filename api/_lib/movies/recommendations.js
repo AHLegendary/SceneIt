@@ -1,4 +1,4 @@
-import { fetchTmdbRecommendations } from '../_lib/tmdb.js';
+import { fetchTmdbRecommendations } from '../tmdb.js';
 
 export const MAX_SEEDS = 12;
 
