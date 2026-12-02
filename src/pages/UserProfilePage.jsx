@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import FriendAction from '../components/FriendAction.jsx'
+import Icon from '../components/Icon.jsx'
 import ProfileHighlights from '../components/ProfileHighlights.jsx'
 import RecentlyRanked from '../components/RecentlyRanked.jsx'
 import Watchlist, { WATCHLIST_PREVIEW } from '../components/Watchlist.jsx'
@@ -28,6 +29,7 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
   const watched = useWatchedWithFriends(view.kind === 'profile' ? view.profile.id : null)
   const rankedIds = useMemo(() => new Set(list.tiers.flat().map((m) => m.id)), [list.tiers])
   const known = view.profile ?? view.user
+  const profile = view.kind === 'profile' ? view.profile : null
   // Profile pictures live in storage keyed by user id; fall back to the
   // initial when there isn't one (the image fails to load).
   const [avatarMissing, setAvatarMissing] = useState(false)
@@ -40,21 +42,38 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
           ← Back to Friends
         </a>
       )}
-      <header className="profile-hero sceneit-profile-header uprofile__hero">
+      <header className="profile-hero sceneit-profile-header">
         <div className="profile-hero__body">
-          <span className="uprofile__identity">
-            {view.profile?.id && !avatarMissing ? (
-              <img className="uprofile__avatar" src={profileImageUrl(view.profile.id, 'avatar')} alt="" onError={() => setAvatarMissing(true)} />
-            ) : (
-              <span className="uprofile__avatar uprofile__avatar--initial" aria-hidden="true">{(known?.username ?? username).charAt(0).toUpperCase()}</span>
+          {profile?.id && !avatarMissing ? (
+            <img className="profile-hero__avatar profile-hero__avatar--img" src={profileImageUrl(profile.id, 'avatar')} alt="" onError={() => setAvatarMissing(true)} />
+          ) : (
+            <span className="profile-hero__avatar" aria-hidden="true">{(known?.username ?? username).charAt(0).toUpperCase()}</span>
+          )}
+          <div className="profile-hero__who">
+            <h1 className="page__title profile__name">{known?.username ?? username}</h1>
+            {profile && (
+              <>
+                <p className="profile-hero__handle">
+                  @{profile.username}
+                  {profile.pronouns && <span className="chip">{profile.pronouns}</span>}
+                  <span className="profile-hero__vis">
+                    <Icon name={profile.is_public ? 'people' : 'user'} size={14} />
+                    {profile.is_public ? 'Public profile' : 'Private profile, shared with friends'}
+                  </span>
+                </p>
+                <p className={`profile-hero__bio${profile.bio ? '' : ' profile-hero__bio--empty'}`}>
+                  {profile.bio || 'No bio yet.'}
+                </p>
+              </>
             )}
-            <span className="profile-hero__who">
-              <h1 className="page__title profile__name">{known?.username ?? username}</h1>
-              {view.kind === 'profile' && view.profile.pronouns && (
-                <p className="uprofile__pronouns">{view.profile.pronouns}</p>
-              )}
-            </span>
-          </span>
+          </div>
+          {profile && (signedIn ? (
+            <FriendAction user={profile} relation={relation} ready={friendsReady} />
+          ) : (
+            <button type="button" className="btn btn--sm btn--light" onClick={() => (window.location.hash = '/login')}>
+              Log in to add friends
+            </button>
+          ))}
         </div>
       </header>
     </>
@@ -131,26 +150,18 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
     )
   }
 
-  const { profile } = view
   return (
     <CineStage art="profile" className="cine-profile">
       <section className="page">
         {heading}
-        <div className="uprofile">
-          {!profile.is_public && <span className="uprofile__tag">Private profile, shared with friends</span>}
-          {profile.bio ? (
-            <p className="uprofile__bio">{profile.bio}</p>
-          ) : (
-            <p className="uprofile__muted">No bio yet.</p>
-          )}
-          {signedIn ? (
-            <FriendAction user={profile} relation={relation} ready={friendsReady} />
-          ) : (
-            <button type="button" className="btn" onClick={() => (window.location.hash = '/login')}>
-              Log in to add friends
-            </button>
-          )}
-        </div>
+        {list.status === 'ready' && (
+          <section className="profile-stats" aria-label="Profile stats">
+            <a className="pstat" href={userListHref(profile.username)}>
+              <span className="pstat__value">{rankedIds.size}</span>
+              <span className="pstat__label">Movies ranked</span>
+            </a>
+          </section>
+        )}
         {list.status === 'error' ? (
           <div className="profile__alert" role="alert">
             Couldn't load these movies.{' '}

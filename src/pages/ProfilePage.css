@@ -35,7 +35,7 @@
 .profile-hero__who { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
 .profile-hero__handle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
 .profile-hero__vis { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); }
-.profile-hero__bio { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 60ch; }
+.profile-hero__bio { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 60ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-hero__bio--empty { color: var(--ink-3); font-style: italic; }
 .profile-hero .btn { align-self: flex-end; }
 
@@ -57,7 +57,8 @@
   color: var(--ink);
   min-width: 0;
 }
-button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var(--glow); }
+button.pstat:hover, a.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var(--glow); }
+a.pstat { text-decoration: none; }
 .pstat__value { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; }
 .pstat__label { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -330,19 +331,38 @@ button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var
   font-size: 15px;
 }
 .recent__search input:focus-visible { outline: none; box-shadow: none; }
-/* One row that scrolls sideways (ArrowScroller supplies the arrows). */
+/* Fit a whole number of cards and keep arrow controls clear of review text. */
+.recent { container-type: inline-size; }
+.recent .row-wrap {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.recent .row-arrow { position: static; transform: none; grid-row: 1; }
+.recent .row-arrow--left { grid-column: 1; }
+.recent .row-arrow--right { grid-column: 3; }
 .rlist {
+  --cards: 1;
+  --gap: 12px;
+  grid-area: 1 / 2;
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 2px 2px 14px;
+  gap: var(--gap);
+  padding: 2px 0 14px;
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 .rlist::-webkit-scrollbar { display: none; }
-.rlist__item { flex: 0 0 min(360px, 86%); min-width: 0; scroll-snap-align: start; }
+.rlist__item {
+  flex: 0 0 calc((100% - (var(--cards) - 1) * var(--gap)) / var(--cards));
+  min-width: 0;
+  scroll-snap-align: start;
+}
+@container (min-width: 680px) { .rlist { --cards: 2; } }
+@container (min-width: 1080px) { .rlist { --cards: 3; } }
 
 /* One ranked movie: poster, title, genres, score, and the review (components/ReviewCard.jsx) */
 .rcard {
