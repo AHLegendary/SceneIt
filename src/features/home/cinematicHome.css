@@ -50,7 +50,6 @@
 .ch-art--arc { left: calc(var(--u) * 430); top: 0; width: calc(var(--u) * 226); }
 .ch-art--edge { left: 0; top: calc(var(--u) * 44); width: calc(var(--u) * 64); }
 .ch-art--film-l { left: 0; top: calc(var(--u) * 173); width: calc(var(--u) * 241); }
-.ch-art--seats { left: 0; top: calc(var(--u) * 217); width: calc(var(--u) * 641); }
 .ch-art--film-r { left: calc(var(--u) * 423); top: calc(var(--u) * 184); width: calc(var(--u) * 220); }
 
 .ch .welcome {
@@ -126,14 +125,6 @@
 .ch-hero__frame path { fill: none; vector-effect: non-scaling-stroke; }
 .ch-hero__glow { stroke: rgb(110 215 255 / 0.28); stroke-width: 8; }
 .ch-hero__edge { stroke: #a6e4ff; stroke-width: 1.6; }
-.ch-hero__light {
-  position: absolute;
-  left: 0.5%;
-  top: 100.3%;
-  width: 99.2%;
-  height: auto;
-  pointer-events: none;
-}
 .ch-hero__content {
   position: absolute;
   left: 6.8%;
@@ -472,8 +463,7 @@
   .ch-backdrop { width: 100%; height: 100%; left: 0; top: 0; overflow: hidden; }
   .ch-art--arc, .ch-art--edge { display: none; }
   .ch-art--film-l { top: auto; bottom: 14px; width: 220px; }
-  .ch-art--seats { top: auto; bottom: -26px; width: 540px; opacity: 0.55; }
-  .ch-art--film-r { top: auto; bottom: 30px; left: auto; right: -40px; width: 200px; opacity: 0.6; }
+    .ch-art--film-r { top: auto; bottom: 30px; left: auto; right: -40px; width: 200px; opacity: 0.6; }
   .ch .welcome { padding: 4px 0 22px; }
   .ch .welcome__title { font-size: clamp(30px, 6.4vw, 46px); }
   .ch .welcome__text { margin-left: 0; max-width: 34em; font-size: clamp(15px, 2.4vw, 17px); }
