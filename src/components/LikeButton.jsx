@@ -51,7 +51,7 @@ export default function LikeButton({ likes, onSave, onLogin = null, label, size 
   function toggle() {
     if (onLogin) return onLogin()
     const liked = !state.liked
-    setState((s) => ({ liked, count: Math.max(0, s.count + (liked ? 1 : -1)) }))
+    setState((s) => ({ liked, count: s.count === null ? null : Math.max(0, s.count + (liked ? 1 : -1)) }))
     if (pending.current) {
       wanted.current = liked
       return undefined
@@ -60,18 +60,19 @@ export default function LikeButton({ likes, onSave, onLogin = null, label, size 
   }
 
   const action = state.liked ? 'Unlike' : 'Like'
+  const countLabel = state.count === null ? '' : `. ${state.count} ${state.count === 1 ? 'like' : 'likes'}`
   return (
     <span className={`like ${className}`.trim()}>
       <button
         type="button"
         className={`like__btn${state.liked ? ' is-liked' : ''}`}
         aria-pressed={state.liked}
-        aria-label={`${action} ${label}. ${state.count} ${state.count === 1 ? 'like' : 'likes'}`}
+        aria-label={`${action} ${label}${countLabel}`}
         title={onLogin ? 'Log in to like' : undefined}
         onClick={toggle}
       >
         <Icon name={state.liked ? 'heartFill' : 'heart'} size={size} />
-        <span className="like__count" aria-hidden="true">{state.count.toLocaleString()}</span>
+        {state.count !== null && <span className="like__count" aria-hidden="true">{state.count.toLocaleString()}</span>}
       </button>
       {error && <span className="like__error" role="alert">{error}</span>}
     </span>
