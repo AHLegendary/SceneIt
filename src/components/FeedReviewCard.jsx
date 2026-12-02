@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import LikeButton from './LikeButton.jsx'
+import MentionText from './MentionText.jsx'
 import { posterUrl } from '../lib/localStore.js'
 import { timeAgo } from '../lib/timeAgo.js'
 
@@ -60,7 +61,7 @@ export default function FeedReviewCard({ movie, score, review, likes, author, on
             </span>
           </button>
         ) : (
-          <ReviewText text={review.body} spoiler={review.isSpoiler} />
+          <ReviewText reviewId={review.id} text={review.body} spoiler={review.isSpoiler} />
         )}
 
         <div className="cm-card__actions">
@@ -90,7 +91,7 @@ function PosterImage({ title, src }) {
 
 // Review text cut to three lines, with Show more when (and only when) it's
 // actually cut off. A revealed spoiler keeps a small "Spoiler" tag.
-function ReviewText({ text, spoiler }) {
+function ReviewText({ reviewId, text, spoiler }) {
   const ref = useRef(null)
   const [expanded, setExpanded] = useState(false)
   const [overflowing, setOverflowing] = useState(false)
@@ -109,7 +110,7 @@ function ReviewText({ text, spoiler }) {
   return (
     <div className="cm-card__body">
       {spoiler && <span className="cm-card__tag">Spoiler</span>}
-      <p ref={ref} className={`cm-card__text${expanded ? '' : ' is-clamped'}`}>{text}</p>
+      <p ref={ref} className={`cm-card__text${expanded ? '' : ' is-clamped'}`}><MentionText kind="review" id={reviewId} text={text} /></p>
       {(overflowing || expanded) && (
         <button type="button" className="cm-linkbtn" onClick={() => setExpanded((open) => !open)} aria-expanded={expanded}>
           {expanded ? 'Show less' : 'Show more'}

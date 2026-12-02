@@ -42,7 +42,7 @@ async function openReview(review, options) {
 }
 const comment = (name) => screen.getByRole('article', { name: `Comment by ${name}` })
 const commentIn = (name) => within(comment(name))
-const composer = () => screen.getByRole('textbox', { name: 'Add a comment' })
+const composer = () => screen.getByRole('combobox', { name: 'Add a comment' })
 const type = (box, text) => fireEvent.change(box, { target: { value: text } })
 
 describe('the discussion page', () => {
@@ -147,7 +147,7 @@ describe('who can see a review', () => {
 
     expect(await screen.findByText('Public words.')).toBeTruthy()
     expect(await screen.findByText('A comment.')).toBeTruthy()
-    expect(screen.queryByRole('textbox', { name: 'Add a comment' })).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Add a comment' })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Report/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /^Reply/ })).toBeNull()
 
@@ -251,12 +251,12 @@ describe('commenting', () => {
     const { user } = await openReview(review)
     await screen.findByText('First!')
     await user.click(screen.getByRole('button', { name: 'Reply to cara' }))
-    await user.type(screen.getByRole('textbox', { name: 'Reply to cara' }), 'Same here.')
+    await user.type(screen.getByRole('combobox', { name: 'Reply to cara' }), 'Same here.')
     await user.click(screen.getByRole('button', { name: 'Reply' }))
 
     const replies = within(await screen.findByRole('list', { name: 'Replies to cara' }))
     expect(replies.getByText('Same here.')).toBeTruthy()
-    expect(screen.queryByRole('textbox', { name: 'Reply to cara' })).toBeNull() // the box closes
+    expect(screen.queryByRole('combobox', { name: 'Reply to cara' })).toBeNull() // the box closes
     expect(backend.review_comments[1].parent_id).toBe(backend.review_comments[0].id)
     // A reply has no Reply button: replies can't have replies.
     expect(within(replies.getByRole('article', { name: 'Comment by Alice_99' })).queryByRole('button', { name: /^Reply/ })).toBeNull()
@@ -266,8 +266,8 @@ describe('commenting', () => {
     const { user } = await openReview(review)
     await screen.findByText('First!')
     await user.click(screen.getByRole('button', { name: 'Reply to cara' }))
-    await user.click(within(commentIn('cara').getByRole('textbox', { name: 'Reply to cara' }).closest('.composer')).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('textbox', { name: 'Reply to cara' })).toBeNull()
+    await user.click(within(commentIn('cara').getByRole('combobox', { name: 'Reply to cara' }).closest('.composer')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('combobox', { name: 'Reply to cara' })).toBeNull()
     expect(backend.review_comments).toHaveLength(1)
   })
 
@@ -296,7 +296,7 @@ describe('editing and deleting comments', () => {
     await screen.findByText('Before.')
     await user.click(screen.getByRole('button', { name: 'Edit comment by Alice_99' }))
 
-    const box = screen.getByRole('textbox', { name: 'Edit your comment' })
+    const box = screen.getByRole('combobox', { name: 'Edit your comment' })
     expect(box.value).toBe('Before.')
     type(box, 'After.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -311,7 +311,7 @@ describe('editing and deleting comments', () => {
     const { user } = await openReview(review)
     await screen.findByText('Fine.')
     await user.click(screen.getByRole('button', { name: 'Edit comment by Alice_99' }))
-    type(screen.getByRole('textbox', { name: 'Edit your comment' }), 'kys')
+    type(screen.getByRole('combobox', { name: 'Edit your comment' }), 'kys')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(FLAGGED)
@@ -486,7 +486,7 @@ describe('your own review on its page', () => {
     const { user } = await openMine()
     await user.click(screen.getByRole('button', { name: 'Review options' }))
     await user.click(screen.getByRole('menuitem', { name: 'Edit' }))
-    type(screen.getByRole('textbox', { name: 'Edit your review' }), 'After.')
+    type(screen.getByRole('combobox', { name: 'Edit your review' }), 'After.')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     expect(await screen.findByText('After.')).toBeTruthy()
@@ -598,12 +598,12 @@ describe('rate limits', () => {
   it('shows the message on the 11th comment in a minute and keeps what you typed, then lets it through later', async () => {
     backend.useUpRateLimit(alice, 'comment') // ten comments in the last minute
     const { user } = await openReview(review)
-    const box = await screen.findByRole('textbox', { name: 'Add a comment' })
+    const box = await screen.findByRole('combobox', { name: 'Add a comment' })
     await user.type(box, 'My eleventh.')
     await user.click(screen.getByRole('button', { name: 'Comment' }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(RATE_LIMITED)
-    expect(screen.getByRole('textbox', { name: 'Add a comment' }).value).toBe('My eleventh.')
+    expect(screen.getByRole('combobox', { name: 'Add a comment' }).value).toBe('My eleventh.')
     expect(backend.review_comments).toEqual([])
 
     backend.advanceTime(2 * 60 * 1000)
@@ -622,5 +622,29 @@ describe('rate limits', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(RATE_LIMITED)
     expect(screen.getByRole('textbox', { name: 'Why are you reporting this review?' }).value).toBe('It is spam.')
     expect(backend.reports).toEqual([])
+  })
+})
+
+describe('friend tagging on the discussion page', () => {
+  it('links mentions in the review and comments; your own mention goes to your profile', async () => {
+    backend.addFriendship(bob, alice)
+    backend.addFriendship(bob, cara)
+    const review = backend.addReview(bob, DUNE.id, { body: 'With @cara and @Alice_99' })
+    backend.addComment(bob, review, { body: 'thanks @cara' })
+    await openReview(review)
+    const links = await screen.findAllByRole('link', { name: '@cara' })
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['#/u/cara', '#/u/cara'])
+    expect(screen.getByRole('link', { name: '@Alice_99' }).getAttribute('href')).toBe('#/profile')
+  })
+
+  it('a hidden comment\'s mentions are not shown to others', async () => {
+    backend.addFriendship(cara, alice)
+    const review = backend.addReview(bob, DUNE.id, { body: 'Hi' })
+    const hidden = backend.addComment(cara, review, { body: 'psst @Alice_99' })
+    hidden.hidden_at = new Date().toISOString()
+    await openReview(review, { as: alice })
+    await screen.findByText('This comment was removed by a moderator.')
+    expect(backend.getMentions(alice.id, [], [hidden.id])).toEqual([])
+    expect(screen.queryByRole('link', { name: '@Alice_99' })).toBeNull()
   })
 })

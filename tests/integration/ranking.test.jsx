@@ -887,3 +887,21 @@ describe('tier list', () => {
     expect(await screen.findByRole('dialog', { name: title(ids(1)[0]) })).toBeTruthy()
   })
 })
+
+describe('reranking and watched-with tags', () => {
+  it('a rerank keeps the tags (no duplicates); removing the movie drops them', async () => {
+    const bob = backend.addUser({ username: 'bob' })
+    backend.addFriendship(alice, bob)
+    backend.seedList(alice, ids(3))
+    backend.setWatchedWith(alice.id, tmdbId(ids(3)[2]), [bob.id])
+    const { user } = await open()
+    await user.click(await screen.findByRole('button', { name: `Rerank ${title(ids(3)[2])}` }))
+    await feeling(user, 'Loved it')
+    await answer(user, 'old', 'old')
+    await waitSaved()
+    expect(backend.watched_with).toHaveLength(1)
+    expect(backend.notifications.filter((n) => n.type === 'watched_with')).toHaveLength(1)
+    backend.removeRanking(alice.id, tmdbId(ids(3)[2]))
+    expect(backend.watched_with).toEqual([])
+  })
+})
