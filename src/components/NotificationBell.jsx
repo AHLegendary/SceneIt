@@ -144,6 +144,7 @@ export default function NotificationBell({ current }) {
         onClick={toggle}
       >
         <Icon name="bell" size={20} />
+        <span className="nav__mobile-label" aria-hidden="true">Alerts</span>
         {unseen > 0 && (
           <span className="badge" aria-hidden="true">
             {unseen > 9 ? '9+' : unseen}

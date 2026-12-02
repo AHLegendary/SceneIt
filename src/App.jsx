@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import './App.css'
+import './Mobile.css'
 import MovieDetails from './components/MovieDetails.jsx'
 import RecsUnlockedDialog from './components/RecsUnlockedDialog.jsx'
 import { TrailerProvider } from './components/TrailerPlayer.jsx'
