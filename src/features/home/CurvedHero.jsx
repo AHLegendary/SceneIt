@@ -43,14 +43,9 @@ export default function CurvedHero({ movie, live, onOpen }) {
   )
 }
 
-// The frame, plus the light the screen throws on the floor below it.
+// The frame.
 function HeroFrame() {
-  return (
-    <>
-      <img className="ch-hero__light" src={`${import.meta.env.BASE_URL}home/hero-light.png`} alt="" aria-hidden="true" decoding="async" />
-      <FrameLines />
-    </>
-  )
+  return <FrameLines />
 }
 
 function FrameLines() {

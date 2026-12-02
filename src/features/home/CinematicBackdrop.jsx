@@ -1,4 +1,4 @@
-// Theater art behind the welcome text: rows of seats and the film ribbon,
+// Theater art behind the welcome text: the film ribbon,
 // cut from the approved design. Purely decorative.
 const BASE = `${import.meta.env.BASE_URL}home/`
 
@@ -6,7 +6,6 @@ const PIECES = [
   ['film-top-arc', 'ch-art--arc'],
   ['film-edge-left', 'ch-art--edge'],
   ['film-left', 'ch-art--film-l'],
-  ['theater-seats', 'ch-art--seats'],
   ['film-right', 'ch-art--film-r'],
 ]
 
