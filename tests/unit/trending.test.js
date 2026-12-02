@@ -30,7 +30,7 @@ describe('GET /api/movies/trending', () => {
     await handler({ method: 'GET', query: {} }, res);
     expect(res.statusCode).toBe(200);
     expect(res.body.results).toEqual([
-      { tmdb_id: 1, title: 'A', year: 2024, poster_path: '/a.jpg', genres: ['Action'], overview: 'x', backdrop_path: '/ab.jpg' },
+      { tmdb_id: 1, title: 'A', year: 2024, poster_path: '/a.jpg', genres: ['Action'], overview: 'x', release_date: '2024-01-01', backdrop_path: '/ab.jpg' },
     ]);
     expect(res.headers['Cache-Control']).toContain('s-maxage');
     expect(fetch.mock.calls[0][0].toString()).toContain('/trending/movie/week');

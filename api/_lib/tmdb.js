@@ -1,4 +1,6 @@
 // Server-only TMDb helpers. Never import this file from src/ (it reads a secret).
+import { cleanReleaseDate } from '../../src/lib/releaseDates.js';
+
 const TMDB_BASE = 'https://api.themoviedb.org/3';
 
 export async function tmdbFetch(path, params = {}) {
@@ -38,7 +40,8 @@ const GENRE_NAMES = {
 };
 
 // Converts a raw TMDb movie (from search or details) into the shape of our
-// `movies` table, so it can be shown and saved as is.
+// `movies` table, so it can be shown and saved as is. release_date is TMDb's
+// primary release date ("YYYY-MM-DD"), or null when TMDb has none.
 export function toMovie(raw) {
   const year = parseInt(String(raw.release_date ?? '').slice(0, 4), 10);
   const genres = Array.isArray(raw.genres)
@@ -51,6 +54,7 @@ export function toMovie(raw) {
     poster_path: raw.poster_path || null,
     genres,
     overview: raw.overview || '',
+    release_date: cleanReleaseDate(raw.release_date),
   };
 }
 

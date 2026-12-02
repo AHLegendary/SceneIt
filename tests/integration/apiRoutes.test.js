@@ -180,7 +180,7 @@ describe('POST /api/movies/:id (saving a movie so it can be ranked)', () => {
     const { status, body } = await save(980002, tokenFor(alice))
 
     expect(status).toBe(201)
-    expect(body.movie).toEqual({ tmdb_id: 980002, title: 'Koala Kingdom', year: 2020, poster_path: '/p980002.jpg', genres: ['Adventure'], overview: 'Koalas rule.' })
+    expect(body.movie).toEqual({ tmdb_id: 980002, title: 'Koala Kingdom', year: 2020, poster_path: '/p980002.jpg', genres: ['Adventure'], overview: 'Koalas rule.', release_date: '2020-06-01' })
     expect(backend.movies.find((m) => m.tmdb_id === 980002)).toMatchObject({ title: 'Koala Kingdom' })
   })
 

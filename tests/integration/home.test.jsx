@@ -239,7 +239,7 @@ describe('when you are logged out', () => {
     await open({ as: null })
     await waitFor(() => expect(cardTitles('Trending Now')).toHaveLength(2))
 
-    expect(rowNames()).toEqual(['Trending Now', 'Top Ranked by the Community', 'Most Watched This Month'])
+    expect(rowNames()).toEqual(['Trending Now', 'Top Ranked by the Community', 'Upcoming Releases', 'Most Watched This Month'])
   })
 })
 
@@ -443,11 +443,12 @@ describe('Recently Ranked by Friends', () => {
     expect(rowEl('Recently Ranked by Friends')).toBeNull()
   })
 
-  it('keeps the order of the rows: picks, trending, top ranked, friends, most watched', async () => {
+  it('keeps the order of the rows: picks, trending, top ranked, upcoming, friends, most watched', async () => {
     backend.seedList(bob, ids(2))
     backend.addFriendship(alice, bob, 'accepted')
     await open()
     await waitFor(() => expect(cardTitles('Most Watched This Month').length).toBeGreaterThan(0))
-    expect(rowNames()).toEqual(['Picked for You', 'Trending Now', 'Top Ranked by the Community', 'Recently Ranked by Friends', 'Most Watched This Month'])
+    // Upcoming Releases joins after Top Ranked; the existing rows keep their order.
+    expect(rowNames()).toEqual(['Picked for You', 'Trending Now', 'Top Ranked by the Community', 'Upcoming Releases', 'Recently Ranked by Friends', 'Most Watched This Month'])
   })
 })

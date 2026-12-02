@@ -11,6 +11,7 @@ import { PageStatus, SignInPrompt } from './components/SignInPrompt.jsx'
 import { getMovie } from './lib/localStore.js'
 import { PUBLIC_PAGES } from './lib/pages.js'
 import { onNavigate, startNavMemory } from './lib/navMemory.js'
+import { isUpcoming } from './lib/releaseDates.js'
 import { rememberReturn, takeReturn } from './lib/returnTo.js'
 import { parseHash } from './lib/route.js'
 import { loadMyList } from './lib/supabaseStore.js'
@@ -91,8 +92,19 @@ function App() {
 
   const openRankSearch = () => requireAccount({ action: 'rank' }, () => setSearch({ mode: 'rank', query: '' }))
 
-  // Picking a movie in search starts the head-to-head flow for it.
+  // Bookmarking an upcoming movie needs an account: log in, then come back
+  // to this page with the movie's details open.
+  const signInToBookmark = (movie) => requireAccount({ page, action: 'details', movieId: movie.id }, () => {})
+
+  // Picking a movie in search starts the head-to-head flow for it. A movie
+  // that isn't out yet can't be ranked: its details (release date, bookmark)
+  // open instead.
   function startRanking(movie) {
+    if (isUpcoming(movie)) {
+      setSearch(null)
+      setDetailsId(movie.id)
+      return
+    }
     requireAccount({ action: 'details', movieId: movie.id }, () => {
       setSearch(null)
       setDetailsId(null)
@@ -190,9 +202,9 @@ function App() {
         ) : page === 'moderation' ? (
           <ModerationPage account={account} />
         ) : page === 'community' ? (
-          <CommunityPage tab={route.tab} account={account} onOpen={openDetails} />
+          <CommunityPage tab={route.tab} account={account} onOpen={openDetails} onBookmarkSignIn={signInToBookmark} />
         ) : (
-          <HomePage account={account} onOpen={openDetails} onRank={openRankSearch} onNavigate={navigate} />
+          <HomePage account={account} onOpen={openDetails} onRank={openRankSearch} onNavigate={navigate} onBookmarkSignIn={signInToBookmark} />
         )}
         </Suspense>
         <footer className="credit">
@@ -211,7 +223,7 @@ function App() {
         />
       )}
       {detailsMovie && (
-        <MovieDetails movie={detailsMovie} signedIn={signedIn} onClose={closeDetails} onRank={startRanking} onRerank={startRerank} />
+        <MovieDetails movie={detailsMovie} signedIn={signedIn} onClose={closeDetails} onRank={startRanking} onRerank={startRerank} onSignIn={signInToBookmark} />
       )}
       {/* Waits for the ranking result screen to close so it doesn't cover it. */}
       {recsUnlocked && !ranking && (
