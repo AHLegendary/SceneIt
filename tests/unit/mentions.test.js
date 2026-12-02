@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { activeMentionQuery, insertMention, matchFriends, mentionHandles, splitMentions } from '../../src/lib/mentions.js'
+
+// These helpers don't talk to Supabase; stub the client so the module loads
+// without VITE_SUPABASE_URL (as in CI).
+vi.mock('../../src/lib/supabase.js', () => ({ supabase: {} }))
 
 describe('mentionHandles', () => {
   it('finds @usernames, lowercased, once each, in order', () => {

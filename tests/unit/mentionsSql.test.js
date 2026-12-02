@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_TAGS, MENTION_PATTERN_SOURCE } from '../../src/lib/mentions.js'
+
+// These helpers don't talk to Supabase; stub the client so the module loads
+// without VITE_SUPABASE_URL (as in CI).
+vi.mock('../../src/lib/supabase.js', () => ({ supabase: {} }))
 
 // The @handle rule exists three times: in the database (mention_pattern(),
 // which decides what becomes a mention), in the browser (mentions.js, which
