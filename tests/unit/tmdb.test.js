@@ -60,7 +60,14 @@
         poster_path: '/abc.jpg',
         genres: ['Action'],
         overview: 'Dreams.',
+        release_date: '2010-07-15',
       });
+    });
+
+    it('keeps only real calendar release dates', () => {
+      expect(toMovie({ id: 4, title: 'Soon', release_date: '2027-02-30' }).release_date).toBeNull();
+      expect(toMovie({ id: 4, title: 'Soon', release_date: '' }).release_date).toBeNull();
+      expect(toMovie({ id: 4, title: 'Soon', release_date: '2027-02-28' }).release_date).toBe('2027-02-28');
     });
 
     it('names genre ids from search results', () => {
@@ -78,6 +85,7 @@
         poster_path: null,
         genres: [],
         overview: '',
+        release_date: null,
       });
     });
 

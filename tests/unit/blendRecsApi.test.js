@@ -28,6 +28,7 @@ vi.mock('../../api/_lib/supabaseAdmin.js', () => ({
 }));
 
 const { default: handler } = await import('../../api/blends/recommendations.js');
+const { clearBlendCaches } = await import('../../api/_lib/blendInsights.js');
 
 function mockRes() {
   const res = {};
@@ -43,9 +44,10 @@ const call = async (query = { id: BLEND }, headers = { authorization: 'Bearer go
 const row = (id, position, category) => ({
   movie_id: id, position, category, movies: { tmdb_id: id, title: `Movie ${id}`, year: 2020, genres: [] },
 });
-const tmdbMovie = (id) => ({ id, title: `Found ${id}`, release_date: '2021-01-01', genre_ids: [], vote_average: 7.8, vote_count: 900 });
+const tmdbMovie = (id) => ({ id, title: `Found ${id}`, release_date: '2021-01-01', genre_ids: [], vote_average: 7.8, vote_count: 900, backdrop_path: `/b${id}.jpg` });
 
 beforeEach(() => {
+  clearBlendCaches();
   vi.stubEnv('TMDB_READ_TOKEN', 'test-token');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -83,20 +85,49 @@ describe('GET /api/blends/recommendations', () => {
 
   it('returns nothing until a second member joins', async () => {
     db.members = ['ana'];
-    expect((await call()).body).toEqual({ results: [] });
+    const { body } = await call();
+    expect(body.results).toEqual([]);
+    expect(body.compatibility).toMatchObject({ percent: null, mode: 'unavailable', memberCount: 1, pairCount: 0 });
+  });
+
+  it('sends the group compatibility and nothing from anyone\'s list', async () => {
+    const res = await call();
+    expect(Object.keys(res.body).sort()).toEqual(['compatibility', 'results']);
+    // Ana and Ben share one movie: not enough for rank agreement or genres.
+    expect(res.body.compatibility).toEqual({
+      percent: null,
+      mode: 'unavailable',
+      memberCount: 2,
+      pairCount: 1,
+      coverage: { full: 0, reduced: 0, genreOnly: 0, missing: 1 },
+    });
+  });
+
+  it('computes a real percentage from shared rankings (no fixed numbers)', async () => {
+    const ids = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+    const g = (id) => ({ ...row(id, 0, 'loved'), movies: { tmdb_id: id, title: `Movie ${id}`, year: 2020, genres: ['Drama'] } });
+    db.rankings = {
+      ana: ids.map((id, i) => ({ ...g(id), position: i })),
+      ben: ids.map((id, i) => ({ ...g(id), position: ids.length - 1 - i })),
+    };
+    const reversed = (await call()).body.compatibility;
+    expect(reversed).toMatchObject({ percent: 30, mode: 'standard', coverage: { full: 1 } });
+    db.rankings.ben = db.rankings.ana;
+    expect((await call()).body.compatibility.percent).toBe(100);
   });
 
   it('mixes TMDb discoveries with members\' movies and sends only who loved what', async () => {
     const res = await call();
     expect(res.statusCode).toBe(200);
     const byId = new Map(res.body.results.map((r) => [r.movie.tmdb_id, r]));
-    expect(byId.get(500)).toMatchObject({ movie: { title: 'Found 500' }, lovedCount: 0, lovedBy: [], memberCount: 2, because: 'Movie 1' });
+    expect(byId.get(500)).toMatchObject({ movie: { title: 'Found 500', backdrop_path: '/b500.jpg' }, lovedCount: 0, lovedBy: [], memberCount: 2, because: 'Movie 1' });
+    expect(byId.get(3).movie.backdrop_path).toBeNull(); // members' own movies: the client fills it from the catalog
     expect(byId.get(3)).toMatchObject({ lovedCount: 1, lovedBy: ['ben'], memberCount: 2 });
     expect(byId.has(1)).toBe(false); // both ranked it
     expect(byId.has(4)).toBe(false); // Ben's "Not a fan"
     for (const r of res.body.results) {
       expect(Object.keys(r).sort()).toEqual(['because', 'lovedBy', 'lovedCount', 'memberCount', 'movie']);
-      expect(Object.keys(r.movie).sort()).toEqual(['genres', 'overview', 'poster_path', 'title', 'tmdb_id', 'year']);
+      expect(Object.keys(r.movie).sort()).toEqual(['backdrop_path', 'genres', 'overview', 'poster_path', 'title', 'tmdb_id', 'year']);
     }
   });
 

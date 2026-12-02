@@ -1,0 +1,182 @@
+/* For You route only. Every selector starts with .for-you-page, so nothing
+   here touches other pages. The decorative artwork (film strips, popcorn,
+   ticket, slushie and 3D glasses) is two feathered edge images behind the
+   content; the middle stays plain navy so the live recommendations are readable.
+   Layout targets come from the approved design at 1671x941. */
+
+.for-you-page {
+  --fy-navy: #001522;
+  --fy-text: #f5f7fa;
+  --fy-muted: #aabccb;
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  color: var(--fy-text);
+}
+
+/* Fixed artwork layer below the navbar. Decorative only: never takes clicks,
+   focus or scroll, and is hidden from assistive tech (aria-hidden in the JSX). */
+.for-you-page .for-you-art {
+  position: fixed;
+  top: var(--nav-h);
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--fy-navy);
+  overflow: hidden;
+}
+.for-you-page .for-you-art::before,
+.for-you-page .for-you-art::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+.for-you-page .for-you-art::before {
+  left: 0;
+  width: 12.63vw;
+  background-image: url('../assets/for-you/left-edge.png');
+}
+.for-you-page .for-you-art::after {
+  right: 0;
+  width: 22.2vw;
+  background-image: url('../assets/for-you/right-edge.png');
+}
+
+/* Centered content column, about 74.6% of the viewport at desktop. */
+.for-you-page .for-you-content {
+  width: 74.6%;
+  max-width: 1440px;
+  padding: 4px 0 44px;
+  gap: 10px;
+}
+.for-you-page .page__head { align-items: flex-start; }
+.for-you-page .for-you-heading {
+  gap: 15px;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.for-you-page .for-you-heading .icon { width: 34px; height: 34px; }
+.for-you-page .for-you-subtitle {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--fy-text);
+}
+
+/* Section headings: white, left aligned, with a narrow glowing vertical bar. */
+.for-you-page .for-you-section { gap: 12px; margin-top: 6px; }
+.for-you-page .for-you-section-heading {
+  gap: 15px;
+  font-size: 25px;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: #fff;
+}
+.for-you-page .for-you-section-heading::before {
+  content: '';
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 31px;
+  margin-left: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+  box-shadow: 0 0 9px rgb(var(--accent-rgb) / 0.4);
+}
+
+/* Six equal columns per row. Real data decides how many cards there are. */
+.for-you-page .for-you-section .recs__grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: clamp(10px, 3.55vw, 60px);
+  row-gap: 18px;
+  padding: 0 36px;
+  align-items: start;
+}
+.for-you-page .for-you-card {
+  align-items: center;
+  gap: 0;
+  text-align: center;
+  border-radius: 12px;
+}
+.for-you-page .for-you-card:hover { transform: none; }
+.for-you-page .for-you-card .poster {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 146 / 178;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: 13px;
+  box-shadow: none;
+  transition: box-shadow var(--fast) var(--ease);
+}
+.for-you-page .for-you-section[data-kind='friends'] .for-you-card .poster { aspect-ratio: 146 / 157; }
+.for-you-page .for-you-section[data-kind='related'] .for-you-card .poster { aspect-ratio: 146 / 125; }
+.for-you-page .for-you-card:hover .poster,
+.for-you-page .for-you-card:focus-visible .poster {
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.8), 0 0 12px rgb(var(--accent-rgb) / 0.3);
+}
+.for-you-page .for-you-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.for-you-page .for-you-card .poster--blank { align-items: center; justify-content: center; text-align: center; }
+
+/* Titles centered and white; the real reason line stays, as a compact caption. */
+.for-you-page .for-you-card .rec__title {
+  margin-top: 8px;
+  font-size: 15.5px;
+  font-weight: 650;
+  line-height: 1.16;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+.for-you-page .for-you-card .rec__meta {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--fy-muted);
+  overflow-wrap: anywhere;
+}
+
+/* The loading, locked and empty states sit on the same artwork. */
+.for-you-page .empty,
+.for-you-page .notice { position: relative; }
+
+@media (max-width: 1100px) {
+  .for-you-page .for-you-content { width: 86%; }
+  .for-you-page .for-you-art::before { width: 7vw; opacity: 0.65; }
+  .for-you-page .for-you-art::after { width: 12vw; opacity: 0.65; }
+  .for-you-page .for-you-section .recs__grid { column-gap: 18px; padding: 0 12px; }
+  .for-you-page .for-you-heading { font-size: 38px; }
+  .for-you-page .for-you-section-heading { font-size: 22px; }
+}
+
+/* Phones: no edge art, three columns, every item still reachable. */
+@media (max-width: 760px) {
+  .for-you-page .for-you-art::before,
+  .for-you-page .for-you-art::after { display: none; }
+  .for-you-page .for-you-content { width: auto; margin: 0 18px; padding-top: 14px; }
+  .for-you-page .for-you-section .recs__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 13px;
+    padding: 0;
+  }
+  .for-you-page .for-you-section-heading { gap: 8px; font-size: 19px; }
+  .for-you-page .for-you-section-heading::before { width: 4px; height: 24px; margin-left: 0; }
+  .for-you-page .for-you-heading { font-size: 34px; }
+  .for-you-page .for-you-subtitle { font-size: 15px; }
+  .for-you-page .for-you-card .rec__title { font-size: 14px; }
+  .for-you-page .for-you-card .poster,
+  .for-you-page .for-you-section[data-kind] .for-you-card .poster { aspect-ratio: 2 / 3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .for-you-page .for-you-card .poster { transition: none; }
+}

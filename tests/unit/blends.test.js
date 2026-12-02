@@ -257,3 +257,25 @@ describe('writes', () => {
     })
   })
 })
+
+describe('checkBlendName', () => {
+  it('counts characters like the database (an emoji is one), not UTF-16 units', () => {
+    const forty = '🎬'.repeat(40)
+    expect(forty.length).toBe(80)
+    expect(blends.checkBlendName(forty)).toMatchObject({ ok: true, length: 40 })
+    expect(blends.checkBlendName(forty + '🎬')).toMatchObject({ ok: false, length: 41 })
+  })
+
+  it('refuses names with nothing visible, but blank still means the default', () => {
+    expect(blends.checkBlendName('​').ok).toBe(false)
+    expect(blends.checkBlendName('​ ﻿­').ok).toBe(false)
+    expect(blends.checkBlendName('   ')).toMatchObject({ ok: true, clean: '' })
+    expect(blends.checkBlendName('  Friday   Crew ')).toMatchObject({ ok: true, clean: 'Friday Crew' })
+  })
+
+  it('renameBlend stops an invisible name before calling the database', async () => {
+    await setAccount({ id: ME })
+    await expect(blends.renameBlend(BLEND, '​')).rejects.toMatchObject({ code: 'name_invalid' })
+    expect(callsTo('rename_blend')).toHaveLength(0)
+  })
+})

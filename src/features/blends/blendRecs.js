@@ -166,3 +166,26 @@ export function groupRecs(recs) {
     { id: 'new', title: 'Discoveries for your group', items: recs.filter((r) => r.lovedCount === 0) },
   ].filter((s) => s.items.length)
 }
+
+// The blend page's two rows. "Recommended for your group" is everything at
+// least one member loved (loved by several first, then by one, scoreBlend's
+// order kept inside each); "Discoveries" is the rest. Each card keeps its own
+// blendRecLabel explanation. The overview's previews use the same order
+// (displayOrder in api/_lib/blendInsights.js).
+export function displayRows(recs) {
+  const several = recs.filter((r) => r.lovedCount >= 2)
+  const one = recs.filter((r) => r.lovedCount === 1)
+  const lovedSubtitle = !several.length
+    ? 'Loved by one of you'
+    : !one.length
+      ? 'Loved by several of you'
+      : 'Loved by at least one of you'
+  return { loved: [...several, ...one], lovedSubtitle, discoveries: recs.filter((r) => r.lovedCount === 0) }
+}
+
+// The backdrop a blend uses as its cover: the first of these movies that has
+// one. The overview and the blend page both pass the first three
+// recommendations in display order, so the two always match.
+export function coverPath(movies) {
+  return (movies ?? []).find((m) => m?.backdrop_path)?.backdrop_path ?? null
+}

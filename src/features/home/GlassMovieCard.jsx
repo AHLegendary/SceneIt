@@ -14,7 +14,12 @@ import { useOnScreenWithoutHover, useTrailerLookup, useTrailerPlayer } from '../
 // play button is a sibling of the card button, not inside it: the card still
 // opens the details, play opens the trailer player over the row. On touch
 // screens the play button shows once the card is on screen.
-export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ranked = false }) {
+//
+// `action` (optional) is a control laid over the card's top-right corner, such
+// as the upcoming bookmark. It sits beside the card's button, not inside it,
+// so it never opens the movie. `label` (optional) replaces the card's
+// accessible name.
+export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ranked = false, action = null, label }) {
   const [state, setState] = useState('loading') // 'loading' | 'ready' | 'failed'
   const wide = imageUrl(movie.backdrop_path, 'w500')
   const src = wide || posterUrl(movie, 'w342')
@@ -41,7 +46,7 @@ export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ra
           type="button"
           className={`card ch-card${wide ? '' : ' card--poster'}${state === 'loading' && src ? ' is-loading' : ''}`}
           onClick={() => onOpen(movie.id)}
-          aria-label={`${movie.title}${movie.year ? ` (${movie.year})` : ''}`}
+          aria-label={label ?? `${movie.title}${movie.year ? ` (${movie.year})` : ''}`}
         >
           {showImage ? (
             <img
@@ -84,6 +89,7 @@ export default function GlassMovieCard({ movie, onOpen, rank, caption, badge, ra
             <PlayGlyph />
           </button>
         )}
+        {action}
         {showImage && state === 'ready' && (
           <span className="ch-reflection" aria-hidden="true">
             <img src={src} alt="" decoding="async" />

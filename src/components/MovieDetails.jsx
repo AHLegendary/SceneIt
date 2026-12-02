@@ -7,6 +7,7 @@ import { scoreTiers } from '../features/ranking/scores.js'
 import { fetchCommunityStats } from '../lib/leaderboard.js'
 import { isCatalogMovie, posterUrl } from '../lib/localStore.js'
 import { formatRuntime, formatVotes } from '../lib/movieDetails.js'
+import { formatReleaseDate, isUpcoming } from '../lib/releaseDates.js'
 import { getMovie as fetchMovie, getRatings } from '../lib/movies.js'
 import { useMyTiers } from '../lib/useMyList.js'
 import { useTrailerLookup, useTrailerPlayer } from '../lib/useTrailer.js'
@@ -19,7 +20,9 @@ import useFocusTrap from '../lib/useFocusTrap.js'
 // scores, overview and credits on the right; Rank / Rerank at the bottom.
 // Catalog movies carry their details already; anything else (live search,
 // trending, friends' picks) is filled in from the API the first time it opens.
-export default function MovieDetails({ movie, signedIn = true, onClose, onRank, onRerank }) {
+// A movie that isn't out yet shows its release date instead of a Rank button
+// (it can be bookmarked; signed out, onSignIn asks to log in first).
+export default function MovieDetails({ movie, signedIn = true, onClose, onRank, onRerank, onSignIn }) {
   const tiers = useMyTiers()
   const watchlist = useMyWatchlist()
   const [watchBusy, setWatchBusy] = useState(false)
@@ -88,6 +91,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
         }
         if (!movie.backdrop_path && full.backdrop_path) movie.backdrop_path = full.backdrop_path
         if (!movie.genres?.length && full.genres?.length) movie.genres = full.genres
+        if (!movie.release_date && full.release_date) movie.release_date = full.release_date
         if (!('runtime' in movie)) movie.runtime = null
         setFilled((n) => n + 1)
       },
@@ -142,6 +146,8 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
 
   const best = community.weekly || community.monthly
   const onWatchlist = watchlist.movies.some((m) => m.id === movie.id)
+  const unreleased = !ranked && isUpcoming(movie)
+  const releaseText = unreleased ? formatReleaseDate(movie.release_date) : null
 
   async function toggleWatchlist() {
     setWatchBusy(true)
@@ -175,6 +181,12 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
             <h2 className="glass__title" id={titleId}>{movie.title}</h2>
             {facts.length > 0 && <p className="glass__facts">{facts.join(' · ')}</p>}
             {movie.tagline && <p className="glass__tagline">{movie.tagline}</p>}
+            {unreleased && (
+              <p className="glass__release">
+                <Icon name="calendar" size={16} />
+                <span>Not out yet · Releases {releaseText}</span>
+              </p>
+            )}
           </header>
 
           {/* Always the same four tiles, for every movie and every entry point
@@ -270,6 +282,19 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
                   </button>
                 )}
               </>
+            ) : unreleased ? (
+              // No ranking (or review) before release.
+              signedIn ? (
+                <span className="glass__ranked glass__ranked--upcoming">
+                  <Icon name="calendar" size={16} />
+                  Rank it from {releaseText}
+                </span>
+              ) : (
+                <button type="button" className="btn btn--accent" onClick={() => (onSignIn ?? onRank)(movie)}>
+                  <Icon name="bookmark" size={16} />
+                  Log in to bookmark
+                </button>
+              )
             ) : (
               <button type="button" className="btn btn--accent" onClick={() => onRank(movie)}>
                 <Icon name="swords" size={16} />
