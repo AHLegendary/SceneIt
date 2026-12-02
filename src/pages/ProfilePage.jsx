@@ -3,7 +3,7 @@ import Icon from '../components/Icon.jsx'
 import ProfileHighlights from '../components/ProfileHighlights.jsx'
 import RecentlyRanked from '../components/RecentlyRanked.jsx'
 import Watchlist, { WATCHLIST_PREVIEW } from '../components/Watchlist.jsx'
-import { imageUrl } from '../lib/localStore.js'
+import { ArtIcon, CineStage } from '../features/library/CineStage.jsx'
 import { profileImageUrl, removeProfileImage, uploadProfileImage } from '../lib/profileMedia.js'
 import { fetchProfile, saveProfile } from '../lib/profileQueries.js'
 import { useFriendGroups } from '../lib/useFriends.js'
@@ -50,12 +50,12 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
   const { friends, incoming } = useFriendGroups()
   const [editing, setEditing] = useState(false)
   const [media, setMedia] = useState(null) // { kind, status: 'busy' | 'error', message }
-  // Avatar/banner URLs are derived from the user id. `images` tracks which
-  // exist (null = unknown until the image loads or fails) and a version to
-  // bust the cache after an upload.
-  const [images, setImages] = useState({ avatar: profileImageUrl(userId, 'avatar'), banner: profileImageUrl(userId, 'banner') })
+  // The avatar URL is derived from the user id. `images.avatar` is null once
+  // the image fails to load (no picture yet), and carries a version to bust
+  // the cache after an upload. The header art is fixed (no custom banners);
+  // any banner stored earlier is left untouched in storage, just not shown.
+  const [images, setImages] = useState({ avatar: profileImageUrl(userId, 'avatar') })
   const avatarInput = useRef(null)
-  const bannerInput = useRef(null)
 
   async function changeImage(kind, file) {
     if (!file) return
@@ -151,32 +151,12 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
     setNotice('')
   }
 
-  const ranked = tiers.flat()
-  const count = ranked.length
-  const top = ranked.slice(0, 10)
-  const banner = images.banner || imageUrl(top[0]?.backdrop_path, 'w1280')
+  const count = tiers.flat().length
   const initial = (username ?? 'U').charAt(0).toUpperCase()
   const busy = (kind) => media?.kind === kind && media.status === 'busy'
 
   const header = (
-    <header className="profile-hero" style={banner ? { '--banner': `url(${banner})` } : undefined}>
-      <div className="profile-hero__fade" aria-hidden="true" />
-      {images.banner && (
-        // invisible probe: if the banner doesn't exist yet, fall back to the top movie's backdrop
-        <img src={images.banner} alt="" hidden onError={() => setImages((c) => ({ ...c, banner: null }))} />
-      )}
-      {status === 'ready' && (
-        <div className="profile-hero__tools">
-          <input ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { changeImage('banner', e.target.files?.[0]); e.target.value = '' }} />
-          <button type="button" className="btn btn--sm btn--ghost" onClick={() => bannerInput.current?.click()} disabled={busy('banner')}>
-            <Icon name="film" size={15} />
-            {busy('banner') ? 'Uploading…' : images.banner ? 'Change banner' : 'Add banner'}
-          </button>
-          {images.banner && (
-            <button type="button" className="row__btn" onClick={() => clearImage('banner')} disabled={busy('banner')}>Remove</button>
-          )}
-        </div>
-      )}
+    <header className="profile-hero sceneit-profile-header">
       <div className="profile-hero__body">
         <span className="profile-hero__avatar-wrap">
           <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { changeImage('avatar', e.target.files?.[0]); e.target.value = '' }} />
@@ -246,24 +226,28 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
 
   if (status === 'loading') {
     return (
-      <section className="page">
-        {header}
-        <p className="page__sub">Loading your profile…</p>
-      </section>
+      <CineStage art="profile" className="cine-profile">
+        <section className="page">
+          {header}
+          <p className="page__sub">Loading your profile…</p>
+        </section>
+      </CineStage>
     )
   }
 
   if (status === 'error') {
     return (
-      <section className="page">
-        {header}
-        <div className="profile__alert" role="alert">
-          {LOAD_ERROR}{' '}
-          <button type="button" className="profile__link" onClick={retry}>
-            Try again
-          </button>
-        </div>
-      </section>
+      <CineStage art="profile" className="cine-profile">
+        <section className="page">
+          {header}
+          <div className="profile__alert" role="alert">
+            {LOAD_ERROR}{' '}
+            <button type="button" className="profile__link" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        </section>
+      </CineStage>
     )
   }
 
@@ -271,116 +255,118 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
   const visibility = VISIBILITY.find((option) => option.value === form.isPublic)
 
   return (
-    <section className="page">
-      {header}
-      {media?.status === 'error' && (
-        <div className="notice notice--error" role="alert">
-          <span>{media.message}</span>
-          <button type="button" className="row__btn" onClick={() => setMedia(null)}>Dismiss</button>
-        </div>
-      )}
-      {notice && (
-        <div className="notice" role="status">
-          <span>{notice}</span>
-        </div>
-      )}
-      {stats}
-      {!editing && (
-        <>
-          <ProfileHighlights tiers={tiers} onOpen={onOpen} onStartRanking={() => onNavigate?.('my-list')} />
-          <Watchlist status={watchlist.status} movies={watchlist.movies} rankedIds={rankedIds} onRetry={retryMyWatchlist} onOpen={onOpen} onRemove={removeFromWatchlist} onRank={onRank} limit={WATCHLIST_PREVIEW} fullHref="#/watchlist" row />
-          <RecentlyRanked key={userId} userId={userId} username={username} tiers={tiers} isOwner fullListHref="#/my-list" onOpen={onOpen} />
-        </>
-      )}
-
-      {editing && (
-      <form className="profile__form" onSubmit={handleSubmit} noValidate>
-        {formError && (
-          <div className="profile__alert" role="alert">
-            {formError}
+    <CineStage art="profile" className="cine-profile">
+      <section className="page">
+        {header}
+        {media?.status === 'error' && (
+          <div className="notice notice--error" role="alert">
+            <span>{media.message}</span>
+            <button type="button" className="row__btn" onClick={() => setMedia(null)}>Dismiss</button>
           </div>
         )}
+        {notice && (
+          <div className="notice" role="status">
+            <span>{notice}</span>
+          </div>
+        )}
+        {stats}
+        {!editing && (
+          <>
+            <ProfileHighlights tiers={tiers} onOpen={onOpen} onStartRanking={() => onNavigate?.('my-list')} />
+            <Watchlist status={watchlist.status} movies={watchlist.movies} rankedIds={rankedIds} onRetry={retryMyWatchlist} onOpen={onOpen} onRemove={removeFromWatchlist} onRank={onRank} limit={WATCHLIST_PREVIEW} fullHref="#/watchlist" row headingIcon={<ArtIcon name="profile-bookmark" size={26} />} />
+            <RecentlyRanked key={userId} userId={userId} username={username} tiers={tiers} isOwner fullListHref="#/my-list" onOpen={onOpen} headingIcon={<ArtIcon name="profile-clapper" size={26} />} />
+          </>
+        )}
 
-        {images.avatar && (
-          <div className="profile__field">
-            <span className="profile__label">Profile picture</span>
-            <div className="profile__actions">
-              <button type="button" className="row__btn" onClick={() => clearImage('avatar')} disabled={busy('avatar')}>Remove picture</button>
+        {editing && (
+        <form className="profile__form" onSubmit={handleSubmit} noValidate>
+          {formError && (
+            <div className="profile__alert" role="alert">
+              {formError}
             </div>
-          </div>
-        )}
-
-        <div className="profile__field">
-          <label htmlFor="profile-pronouns">Pronouns</label>
-          <input
-            id="profile-pronouns"
-            type="text"
-            value={form.pronouns}
-            onChange={(e) => change({ pronouns: e.target.value })}
-            placeholder="e.g. she/her, he/him, they/them"
-            autoComplete="off"
-            aria-invalid={Boolean(fieldErrors.pronouns)}
-            aria-describedby="profile-pronouns-note"
-            disabled={saving}
-          />
-          <p id="profile-pronouns-note" className={fieldErrors.pronouns ? 'profile__error' : 'profile__hint'}>
-            {fieldErrors.pronouns || `${charCount(form.pronouns)}/${PRONOUNS_MAX}`}
-          </p>
-        </div>
-
-        <div className="profile__field">
-          <label htmlFor="profile-bio">Bio</label>
-          <textarea
-            id="profile-bio"
-            rows={4}
-            value={form.bio}
-            onChange={(e) => change({ bio: e.target.value })}
-            placeholder="Tell people what you like to watch."
-            aria-invalid={Boolean(fieldErrors.bio)}
-            aria-describedby="profile-bio-note"
-            disabled={saving}
-          />
-          <p id="profile-bio-note" className={fieldErrors.bio ? 'profile__error' : 'profile__hint'}>
-            {fieldErrors.bio || `${charCount(form.bio)}/${BIO_MAX}`}
-          </p>
-        </div>
-
-        <div className="profile__field">
-          <span id="profile-visibility-label" className="profile__label">
-            Profile visibility
-          </span>
-          <div className="seg" role="radiogroup" aria-labelledby="profile-visibility-label">
-            {VISIBILITY.map((option) => (
-              <button
-                key={option.label}
-                type="button"
-                role="radio"
-                aria-checked={form.isPublic === option.value}
-                className={`seg__opt${form.isPublic === option.value ? ' is-active' : ''}`}
-                onClick={() => change({ isPublic: option.value })}
-                disabled={saving}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          <p className="profile__hint">
-            {visibility.help} Your username can still be found when someone sends a friend request.
-          </p>
-        </div>
-
-        <div className="profile__actions">
-          <button type="submit" className="btn" disabled={!dirty || saving}>
-            {saving ? 'Saving…' : 'Save changes'}
-          </button>
-          {dirty && !saving && (
-            <button type="button" className="profile__link" onClick={discard}>
-              Discard changes
-            </button>
           )}
-        </div>
-      </form>
-      )}
-    </section>
+
+          {images.avatar && (
+            <div className="profile__field">
+              <span className="profile__label">Profile picture</span>
+              <div className="profile__actions">
+                <button type="button" className="row__btn" onClick={() => clearImage('avatar')} disabled={busy('avatar')}>Remove picture</button>
+              </div>
+            </div>
+          )}
+
+          <div className="profile__field">
+            <label htmlFor="profile-pronouns">Pronouns</label>
+            <input
+              id="profile-pronouns"
+              type="text"
+              value={form.pronouns}
+              onChange={(e) => change({ pronouns: e.target.value })}
+              placeholder="e.g. she/her, he/him, they/them"
+              autoComplete="off"
+              aria-invalid={Boolean(fieldErrors.pronouns)}
+              aria-describedby="profile-pronouns-note"
+              disabled={saving}
+            />
+            <p id="profile-pronouns-note" className={fieldErrors.pronouns ? 'profile__error' : 'profile__hint'}>
+              {fieldErrors.pronouns || `${charCount(form.pronouns)}/${PRONOUNS_MAX}`}
+            </p>
+          </div>
+
+          <div className="profile__field">
+            <label htmlFor="profile-bio">Bio</label>
+            <textarea
+              id="profile-bio"
+              rows={4}
+              value={form.bio}
+              onChange={(e) => change({ bio: e.target.value })}
+              placeholder="Tell people what you like to watch."
+              aria-invalid={Boolean(fieldErrors.bio)}
+              aria-describedby="profile-bio-note"
+              disabled={saving}
+            />
+            <p id="profile-bio-note" className={fieldErrors.bio ? 'profile__error' : 'profile__hint'}>
+              {fieldErrors.bio || `${charCount(form.bio)}/${BIO_MAX}`}
+            </p>
+          </div>
+
+          <div className="profile__field">
+            <span id="profile-visibility-label" className="profile__label">
+              Profile visibility
+            </span>
+            <div className="seg" role="radiogroup" aria-labelledby="profile-visibility-label">
+              {VISIBILITY.map((option) => (
+                <button
+                  key={option.label}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.isPublic === option.value}
+                  className={`seg__opt${form.isPublic === option.value ? ' is-active' : ''}`}
+                  onClick={() => change({ isPublic: option.value })}
+                  disabled={saving}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p className="profile__hint">
+              {visibility.help} Your username can still be found when someone sends a friend request.
+            </p>
+          </div>
+
+          <div className="profile__actions">
+            <button type="submit" className="btn" disabled={!dirty || saving}>
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+            {dirty && !saving && (
+              <button type="button" className="profile__link" onClick={discard}>
+                Discard changes
+              </button>
+            )}
+          </div>
+        </form>
+        )}
+      </section>
+    </CineStage>
   )
 }

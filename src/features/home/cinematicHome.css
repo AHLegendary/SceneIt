@@ -12,7 +12,7 @@
   flex: 1;
   min-height: calc(100vh - var(--nav-h));
   overflow: hidden;
-  background: #040c17;
+  background: #02101b; /* the V4 plate's own navy */
 }
 .ch > * { --u: calc(100cqw / 1714); }
 
@@ -23,9 +23,10 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(calc(var(--u) * 900) calc(var(--u) * 330) at 72% calc(var(--u) * 150), rgb(28 92 150 / 0.22), transparent 70%),
-    radial-gradient(calc(var(--u) * 1100) calc(var(--u) * 260) at 50% calc(var(--u) * 560), rgb(16 92 140 / 0.22), transparent 72%),
-    linear-gradient(180deg, #050911 0, #050c17 calc(var(--u) * 300), #03111e calc(var(--u) * 420), #03131f calc(var(--u) * 640), #041627 100%);
+    radial-gradient(calc(var(--u) * 900) calc(var(--u) * 330) at 72% calc(var(--u) * 150), rgb(28 92 150 / 0.16), transparent 70%),
+    radial-gradient(calc(var(--u) * 1100) calc(var(--u) * 260) at 50% calc(var(--u) * 560), rgb(16 92 140 / 0.14), transparent 72%),
+    /* navy matched to the welcome plate: #030b13 at its top, #02101b below */
+    linear-gradient(180deg, #030b13 0, #020f1a calc(var(--u) * 296), #02101b calc(var(--u) * 420), #02101b 100%);
 }
 
 /* ------------------------------------------------------------ top: welcome + screen */
@@ -38,20 +39,24 @@
   min-height: calc(var(--u) * 307);
 }
 .ch-backdrop {
+  /* backgrounds/home-welcome.png: 658 x 302 at the 1746px reference, from
+     the top-left of the page under the navbar (x 0-658, y 70-372) */
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(var(--u) * 662);
-  height: calc(var(--u) * 310);
+  width: calc(var(--u) * 645.9);
+  aspect-ratio: 658 / 302;
   pointer-events: none;
   z-index: 0;
 }
-.ch-art { position: absolute; display: block; height: auto; max-width: none; user-select: none; }
-.ch-art--arc { left: calc(var(--u) * 430); top: 0; width: calc(var(--u) * 226); }
-.ch-art--edge { left: 0; top: calc(var(--u) * 44); width: calc(var(--u) * 64); }
-.ch-art--film-l { left: 0; top: calc(var(--u) * 173); width: calc(var(--u) * 241); }
-.ch-art--seats { left: 0; top: calc(var(--u) * 217); width: calc(var(--u) * 641); }
-.ch-art--film-r { left: calc(var(--u) * 423); top: calc(var(--u) * 184); width: calc(var(--u) * 220); }
+.ch-art { position: absolute; display: block; max-width: none; user-select: none; }
+.ch-art--welcome {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
+}
 
 .ch .welcome {
   position: relative;
@@ -126,14 +131,6 @@
 .ch-hero__frame path { fill: none; vector-effect: non-scaling-stroke; }
 .ch-hero__glow { stroke: rgb(110 215 255 / 0.28); stroke-width: 8; }
 .ch-hero__edge { stroke: #a6e4ff; stroke-width: 1.6; }
-.ch-hero__light {
-  position: absolute;
-  left: 0.5%;
-  top: 100.3%;
-  width: 99.2%;
-  height: auto;
-  pointer-events: none;
-}
 .ch-hero__content {
   position: absolute;
   left: 6.8%;
@@ -414,11 +411,17 @@
 @media (max-width: 899px) {
   .ch > * { --u: 0.5px; }
   .ch .ch-top { display: block; padding: 20px var(--page-x) 34px; min-height: 0; }
-  .ch-backdrop { width: 100%; height: 100%; left: 0; top: 0; overflow: hidden; }
-  .ch-art--arc, .ch-art--edge { display: none; }
-  .ch-art--film-l { top: auto; bottom: 14px; width: 220px; }
-  .ch-art--seats { top: auto; bottom: -26px; width: 540px; opacity: 0.55; }
-  .ch-art--film-r { top: auto; bottom: 30px; left: auto; right: -40px; width: 200px; opacity: 0.6; }
+  /* the welcome plate fills the welcome block (cropped, never squashed) and
+     fades into the page navy before the screen below it */
+  .ch-backdrop {
+    width: 100%;
+    height: 270px;
+    aspect-ratio: auto;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent);
+    mask-image: linear-gradient(180deg, #000 70%, transparent);
+  }
+  .ch-art--welcome { object-position: left center; }
   .ch .welcome { padding: 4px 0 22px; }
   .ch .welcome__title { font-size: clamp(30px, 6.4vw, 46px); }
   .ch .welcome__text { margin-left: 0; max-width: 34em; font-size: clamp(15px, 2.4vw, 17px); }

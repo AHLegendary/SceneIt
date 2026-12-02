@@ -1,0 +1,340 @@
+/* Ranking flow (CompareView): sentiment, head-to-head, add review, result.
+   Scoped to .cine-rank so nothing leaks into other screens. The decorative
+   art is the supplied plates and icons under /sceneit-art/ (never redrawn);
+   everything on top is the live DOM. */
+
+/* ------------------------------------------------------------ backgrounds */
+/* One plate per step, painted on the (fixed, scrolling) overlay itself so it
+   stays at viewport size while content scrolls. Wide plates sit on the
+   bottom edge at full width (seats on the floor, props at the sides) and are
+   only cropped at the sides when the viewport is narrower than ~1.65:1;
+   any space above is the plate's own top navy, faded in. */
+.overlay--solid.cine-rank {
+  --plate-ratio: 0.4974; /* height / width of the 1717x854 plates */
+  --plate-w: max(100vw, 165vh);
+  --plate-top: calc(100vh - var(--plate-w) * var(--plate-ratio));
+  --plate-navy: #000f1d;
+  background-color: var(--plate-navy);
+  background-repeat: no-repeat;
+  overflow-x: hidden; /* FX canvases may extend past a narrow viewport */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.cine-rank--compare {
+  background-image:
+    linear-gradient(var(--plate-navy) var(--plate-top), rgb(0 15 29 / 0) calc(var(--plate-top) + 110px)),
+    url('/sceneit-art/backgrounds/head-to-head.png');
+  background-size: 100% 100%, var(--plate-w) auto;
+  background-position: center top, center bottom;
+}
+.cine-rank--result {
+  --plate-ratio: 0.4950; /* 1715x849 */
+  --plate-navy: #001223;
+  background-image:
+    linear-gradient(var(--plate-navy) var(--plate-top), rgb(0 18 35 / 0) calc(var(--plate-top) + 110px)),
+    url('/sceneit-art/backgrounds/ranking-result.png');
+  background-size: 100% 100%, var(--plate-w) auto;
+  background-position: center top, center bottom;
+}
+/* Prop-free plates: cover the viewport. */
+.cine-rank--review {
+  --plate-navy: #031020;
+  background-image: url('/sceneit-art/backgrounds/add-review.png');
+  background-size: cover;
+  background-position: center top;
+}
+.cine-rank--sentiment {
+  --plate-navy: #00101e;
+  background-image: url('/sceneit-art/backgrounds/movie-sentiment.png');
+  background-size: cover;
+  background-position: center;
+}
+@media (max-aspect-ratio: 1/1) {
+  /* Portrait: crop the sides of the wide plates rather than shrink them. */
+  .overlay--solid.cine-rank { --plate-w: max(100vw, 100vh / var(--plate-ratio)); }
+}
+
+/* ------------------------------------------------------------ shared */
+.cine-icon { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
+.cine-rank .compare__close {
+  width: 44px;
+  height: 44px;
+  background: rgb(4 14 28 / 0.6);
+  border-color: rgb(255 255 255 / 0.28);
+  color: #fff;
+}
+.cine-rank .compare__close:hover { border-color: rgb(var(--accent-rgb) / 0.8); box-shadow: var(--glow); }
+.cine-rank .compare__title { color: #fff; text-shadow: 0 2px 18px rgb(0 0 0 / 0.5); }
+.cine-rank .compare__progress { color: #c7d3e3; }
+.cine-poster { display: inline-block; border-radius: 16px; line-height: 0; }
+.cine-poster .poster {
+  border: 2px solid rgb(var(--accent-rgb) / 0.85);
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 0 26px rgb(var(--accent-rgb) / 0.45), 0 14px 34px rgb(0 0 0 / 0.55);
+  margin: 0;
+}
+
+/* ------------------------------------------------------------ 1. sentiment */
+.cine-rank .feel { gap: 16px; max-width: 760px; }
+.cine-rank .feel .poster--lg { width: 200px; height: 300px; border-radius: 16px; }
+.cine-rank .feel .compare__title { font-size: clamp(26px, 3.2vw, 36px); line-height: 1.15; max-width: 640px; }
+.cine-rank .feel .compare__progress { font-size: 16px; }
+.cine-rank .feel__options { gap: 20px; max-width: 700px; margin-top: 14px; }
+.cine-rank .feel__btn {
+  --feel: 95 211 141;
+  gap: 6px;
+  padding: 20px 14px 16px;
+  border-radius: 18px;
+  border: 2px solid rgb(var(--feel) / 0.85);
+  background: linear-gradient(180deg, rgb(var(--feel) / 0.16), rgb(var(--feel) / 0.05) 70%), rgb(6 16 30 / 0.82);
+  box-shadow: 0 0 22px rgb(var(--feel) / 0.28), inset 0 0 18px rgb(var(--feel) / 0.08);
+}
+.cine-rank .feel__btn--loved { --feel: 95 226 141; }
+.cine-rank .feel__btn--okay { --feel: 242 201 92; }
+.cine-rank .feel__btn--meh { --feel: 255 112 150; }
+.cine-rank .feel__btn:hover,
+.cine-rank .feel__btn:focus-visible {
+  border-color: rgb(var(--feel));
+  box-shadow: 0 0 0 1px rgb(var(--feel) / 0.6), 0 0 34px rgb(var(--feel) / 0.5);
+  outline: none;
+}
+.cine-rank .feel__btn.is-current { border-color: rgb(var(--feel)); box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.8), 0 0 30px rgb(var(--feel) / 0.45); }
+.feel__icon { width: 34px; height: 30px; margin-bottom: 4px; }
+.cine-rank .feel__label { font-size: 18px; font-weight: 800; }
+.cine-rank .feel__range { font-size: 14px; color: #d4dbe6; }
+.cine-rank .feel__btn .pick__key { margin-top: 8px; min-width: 26px; height: 26px; font-size: 13px; color: #fff; background: rgb(255 255 255 / 0.08); border-color: rgb(255 255 255 / 0.2); }
+
+/* ------------------------------------------------------------ 2. head-to-head */
+/* Reference geometry at 1717x916: title centre ~120px, progress bar ~51px
+   above the cards, ~300x460 cards, VS ring centred ~205px below card top,
+   controls ~42px under the cards. Top-aligned instead of centred so the
+   heading keeps its place and the FX room above the cards stays free. */
+.cine-rank--compare .compare { gap: 0; justify-content: flex-start; padding-top: clamp(40px, 9.8vh, 92px); }
+.cine-rank--compare .compare__head { margin-bottom: clamp(32px, 5.4vh, 50px); }
+.cine-rank--compare .compare__foot { margin-top: clamp(28px, 4.6vh, 42px); }
+.cine-rank .compare__head .compare__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(28px, 3.3vw, 46px);
+}
+.cine-icon--trophy { width: auto; height: 1.05em; filter: drop-shadow(0 0 10px rgb(255 196 64 / 0.35)); }
+.cine-rank .compare__head .compare__progress { font-size: clamp(15px, 1.4vw, 20px); margin-top: 6px; }
+.cine-rank .compare__bar { width: min(376px, 70vw); height: 7px; margin-top: 14px; background: rgb(54 74 104 / 0.7); }
+.cine-rank .compare__bar span { background: #2fd4f4; box-shadow: 0 0 12px rgb(47 212 244 / 0.8); }
+
+.cine-rank .duel { gap: clamp(28px, 2.1vw, 36px); align-items: stretch; }
+.cine-rank .duel__vs { align-self: center; }
+.pick-slot { position: relative; display: flex; flex: none; overflow: visible; }
+@media (min-width: 701px) {
+  /* Both cards the same box, whatever the title length. */
+  .cine-rank .pick-slot { width: calc(var(--poster-w, 236px) + 66px); }
+  .cine-rank .pick { justify-content: flex-start; }
+}
+.cine-rank .pick {
+  --edge: 47 212 244;
+  width: 100%;
+  padding: 16px 30px 16px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgb(10 28 48 / 0.9), rgb(6 16 30 / 0.92));
+  border: 3px solid rgb(var(--edge));
+  box-shadow: 0 0 0 1px rgb(var(--edge) / 0.25), 0 0 26px rgb(var(--edge) / 0.55), inset 0 0 22px rgb(var(--edge) / 0.18);
+}
+.cine-rank .pick--right { --edge: 178 102 255; }
+.cine-rank .pick:hover,
+.cine-rank .pick:focus-visible {
+  border-color: rgb(var(--edge));
+  box-shadow: 0 0 0 1px rgb(var(--edge) / 0.5), 0 0 38px rgb(var(--edge) / 0.7), inset 0 0 22px rgb(var(--edge) / 0.2);
+  outline: none;
+}
+.cine-rank .pick .poster { margin-bottom: 10px; box-shadow: 0 10px 26px rgb(0 0 0 / 0.5); }
+.cine-rank .pick .poster--lg { width: var(--poster-w, 236px); height: calc(var(--poster-w, 236px) * 1.5); }
+.cine-rank .duel__vs { margin-bottom: 46px; }
+.cine-rank .pick__badge { top: -16px; padding: 5px 18px; font-size: 15px; background: #2fd4f4; color: #04131d; box-shadow: 0 0 16px rgb(47 212 244 / 0.7); }
+.cine-rank .pick__title { font-size: 21px; font-weight: 800; max-width: 100%; }
+.cine-rank .pick__meta { gap: 12px; font-size: 18px; color: #c7d3e3; }
+.cine-rank .pick__meta .pick__key {
+  min-width: 32px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: rgb(var(--edge));
+  background: rgb(var(--edge) / 0.1);
+  border: 2px solid rgb(var(--edge) / 0.8);
+}
+.cine-rank .duel__vs {
+  width: 82px;
+  height: 82px;
+  background: rgb(4 14 28 / 0.7);
+  border: 4px solid #2fd4f4;
+  box-shadow: 0 0 22px rgb(47 212 244 / 0.55), inset 0 0 14px rgb(47 212 244 / 0.25);
+  color: #2fd4f4;
+  font-size: 28px;
+  text-transform: uppercase;
+}
+.cine-rank .compare__foot { gap: 28px; }
+.cine-rank .compare__foot .ghost {
+  height: 48px;
+  padding: 0 22px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 12px;
+  background: rgb(4 14 28 / 0.65);
+  border: 1px solid rgb(255 255 255 / 0.3);
+}
+.cine-rank .compare__foot .ghost:hover:not(:disabled) { border-color: rgb(var(--accent-rgb) / 0.8); box-shadow: var(--glow); }
+.cine-rank .compare__keys { font-size: 16px; color: #c7d3e3; }
+
+/* Pick moment. The old procedural rules in App.css (.pick--burn mask,
+   .pick--win ring and drift) are switched off here; the supplied atlases do
+   the fire, mask, glow and ticks (selectionFx.js). The winner keeps the
+   repo's enlargement curve (pop to 1.09, settle at 1.04) on the card only,
+   without the old sideways drift, so the layout and the FX anchors stay put. */
+.cine-rank .duel.is-animating .pick { pointer-events: none; }
+.cine-rank .pick--win {
+  z-index: 2;
+  border-color: rgb(47 212 244);
+  animation: cine-pick-win 400ms var(--ease) both;
+  box-shadow: 0 0 0 1px rgb(47 212 244 / 0.6), 0 0 44px rgb(47 212 244 / 0.75), inset 0 0 24px rgb(47 212 244 / 0.25);
+}
+.cine-rank .pick--win::after { content: none; }
+@keyframes cine-pick-win {
+  0% { transform: none; }
+  35% { transform: scale(1.09); }
+  100% { transform: scale(1.04); }
+}
+.cine-rank .pick--burn {
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(10 28 48 / 0.9), rgb(6 16 30 / 0.92));
+  border-color: rgb(var(--edge));
+}
+.cine-rank .pick--burn .pick__body {
+  animation: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+  padding: 0;
+  margin: 0;
+  background: none;
+  border: 0;
+  filter: none;
+  transform: none;
+}
+.cine-rank .pick--tie { animation: cine-pick-tie 600ms ease-in-out both; }
+@keyframes cine-pick-tie {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(var(--edge) / 0.25), 0 0 26px rgb(var(--edge) / 0.55); }
+  50% { box-shadow: 0 0 0 2px rgb(47 212 244 / 0.9), 0 0 48px rgb(47 212 244 / 0.8); border-color: rgb(47 212 244); }
+}
+.cine-rank .duel.is-animating .duel__vs { animation: none; }
+.pick-fx { image-rendering: auto; }
+
+/* ------------------------------------------------------------ 3. add review */
+.cine-rank .reviewstep { width: min(690px, 100%); gap: 16px; }
+.cine-rank .reviewstep .poster--md { width: 166px; height: 249px; border-radius: 16px; }
+.cine-rank .reviewstep .compare__title { font-size: clamp(26px, 2.8vw, 38px); line-height: 1.15; max-width: 520px; margin-top: 8px; }
+.cine-rank .reviewstep .compare__progress { font-size: 17px; }
+.cine-rank .reviewstep .reviewbox { margin-top: 10px; gap: 12px; }
+.cine-rank .reviewstep .reviewbox__input {
+  min-height: 162px;
+  padding: 16px 18px;
+  font-size: 17px;
+  border-radius: 18px;
+  border: 2px solid rgb(47 212 244 / 0.85);
+  background: rgb(10 24 40 / 0.85);
+  box-shadow: 0 0 22px rgb(47 212 244 / 0.4), inset 0 0 14px rgb(47 212 244 / 0.08);
+}
+.cine-rank .reviewstep .reviewbox__input:focus-visible { border-color: #2fd4f4; box-shadow: 0 0 30px rgb(47 212 244 / 0.6); }
+.cine-rank .reviewstep .reviewbox__spoiler { font-size: 16px; font-weight: 700; color: #fff; }
+.cine-rank .reviewstep .reviewbox__spoiler input { width: 22px; height: 22px; }
+.cine-rank .reviewstep .reviewbox__count { font-size: 16px; color: #c7d3e3; }
+.cine-rank .reviewstep__actions { gap: 18px; margin-top: 18px; }
+.cine-rank .reviewstep__actions .btn { height: 50px; min-width: 106px; padding: 0 30px; font-size: 18px; font-weight: 800; border-radius: 14px; }
+.cine-rank .reviewstep__actions .btn--light { background: rgb(12 24 40 / 0.9); border-color: rgb(255 255 255 / 0.22); }
+.cine-rank .reviewstep__actions .btn--accent { background: #2fd4f4; box-shadow: 0 0 22px rgb(47 212 244 / 0.55); }
+
+/* ------------------------------------------------------------ 4. result */
+.cine-rank .placed { width: min(864px, 100%); gap: 8px; }
+.cine-rank .placed__eyebrow { font-size: 18px; font-weight: 800; letter-spacing: 0.32em; color: #2fd4f4; }
+.cine-rank .placed__rank { font-size: clamp(64px, 7.5vw, 112px); line-height: 1; color: #fff; text-shadow: 0 4px 30px rgb(0 0 0 / 0.5); }
+.cine-rank .placed__rank span { font-size: clamp(22px, 2.3vw, 36px); font-weight: 500; color: #a9b6c9; }
+.cine-rank .placed__text { font-size: clamp(16px, 1.6vw, 24px); color: #e3e9f1; max-width: 640px; }
+.cine-rank .placed__score { font-size: 22px; color: #e3e9f1; }
+.cine-rank .placed__score strong { font-size: 32px; color: #2fd4f4; }
+.cine-rank .placed__list {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 20px;
+  background: rgb(6 18 32 / 0.82);
+  border: 1px solid rgb(255 255 255 / 0.16);
+}
+.cine-rank .placed__list--scroll { max-height: 296px; }
+.cine-rank .placed__list li { gap: 22px; padding: 6px 18px; min-height: 86px; border-radius: 16px; border: 2px solid transparent; }
+.cine-rank .placed__list li.is-new {
+  background: rgb(14 40 62 / 0.85);
+  border-color: rgb(47 212 244 / 0.9);
+  box-shadow: 0 0 22px rgb(47 212 244 / 0.4);
+}
+.cine-rank .placed__num { width: 34px; font-size: 22px; color: #c7d3e3; }
+.cine-rank .placed__list .poster--sm { width: 52px; height: 74px; border-radius: 6px; }
+.cine-rank .placed__name { font-size: 19px; font-weight: 800; }
+.placed__move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 64px;
+  font-size: 21px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.placed__move img { width: 18px; height: 18px; object-fit: contain; }
+.placed__move--up { color: #3ee08a; }
+.placed__move--down { color: #ff5f6d; }
+.placed__move--same { color: #9aa7ba; }
+.placed__move--new { color: #2fd4f4; font-size: 14px; letter-spacing: 0.08em; }
+.cine-rank .placed__val { min-width: 48px; text-align: right; font-size: 21px; color: #2fd4f4; }
+.cine-rank .placed__scrollhint { font-size: 15px; color: #c7d3e3; margin-top: 6px; }
+.cine-rank .placed__actions { gap: 20px; margin-top: 16px; }
+.cine-rank .placed__actions .btn { height: 56px; padding: 0 34px; font-size: 20px; font-weight: 800; border-radius: 14px; }
+.cine-rank .placed__actions .btn--light { background: rgb(12 24 40 / 0.9); border-color: rgb(255 255 255 / 0.22); }
+.cine-rank .placed__actions .btn--accent { background: #2fd4f4; box-shadow: 0 0 24px rgb(47 212 244 / 0.55); }
+
+/* ------------------------------------------------------------ small screens */
+@media (max-height: 820px) and (min-width: 701px) {
+  /* Shorter desktop windows: same layout, smaller posters so it all fits. */
+  .cine-rank--compare { --poster-w: 210px; }
+}
+@media (max-width: 700px) {
+  .cine-rank--compare .compare { padding-top: 64px; }
+  .cine-rank .pick .poster--lg { width: 100%; height: auto; max-width: 180px; }
+  .cine-rank .duel__vs { margin-bottom: 0; }
+  .cine-rank .compare__head .compare__title { display: block; }
+  .cine-icon--trophy { margin: -0.15em 0.3em 0 0; }
+  .cine-rank .duel { gap: 10px; width: 100%; }
+  .pick-slot { flex: 1; min-width: 0; }
+  .cine-rank .pick { padding: 14px 8px 12px; border-width: 2px; border-radius: 18px; }
+  .cine-rank .pick__badge { top: -13px; padding: 3px 10px; font-size: 12px; }
+  .cine-rank .pick__title { font-size: 15px; }
+  .cine-rank .pick__meta { font-size: 14px; }
+  .cine-rank .duel__vs { width: 44px; height: 44px; font-size: 15px; border-width: 3px; flex-shrink: 0; }
+  .cine-rank .compare__foot { gap: 12px; }
+  .cine-rank .compare__foot .ghost { height: 44px; font-size: 15px; padding: 0 16px; }
+  .cine-rank .compare__keys { font-size: 13px; text-align: center; }
+  .cine-rank .feel__options { gap: 12px; }
+  .cine-rank .placed__list li { gap: 12px; padding: 6px 8px; min-height: 0; }
+  .cine-rank .placed__name { font-size: 15px; }
+  .cine-rank .placed__num { width: 24px; font-size: 16px; }
+  .placed__move { min-width: 40px; font-size: 15px; gap: 4px; }
+  .placed__move img { width: 14px; height: 14px; }
+  .cine-rank .placed__val { min-width: 32px; font-size: 16px; }
+  .cine-rank .placed__actions .btn { height: 48px; padding: 0 22px; font-size: 17px; }
+  .cine-rank .reviewstep .poster--md { width: 128px; height: 192px; }
+}
+@media (max-width: 520px) {
+  .cine-rank .feel .poster--lg { width: 140px; height: 210px; }
+  .cine-rank .feel__btn { flex-direction: row; flex-wrap: wrap; justify-content: center; padding: 12px; column-gap: 10px; }
+  .feel__icon { width: 28px; height: 25px; margin: 0; }
+  .cine-rank .feel__btn .pick__key { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cine-rank .pick--win, .cine-rank .pick--tie { animation: none; }
+}

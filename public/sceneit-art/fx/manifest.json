@@ -1,0 +1,50 @@
+{
+  "fps": 24,
+  "durationMs": 3000,
+  "frames": 72,
+  "columns": 8,
+  "rows": 9,
+  "winnerScalePreview": 1.06,
+  "source": "approved enlarged preview source extraction, same time curves; DOM integration is not pixel-identical to screenshot composite",
+  "sequences": {
+    "winner": {
+      "atlas": "winner-atlas.png",
+      "frameSize": [
+        195,
+        268
+      ],
+      "relativeToCard": {
+        "left": -0.3384615384615385,
+        "top": -0.245,
+        "width": 1.5,
+        "height": 1.34
+      }
+    },
+    "fire": {
+      "atlas": "fire-atlas.png",
+      "frameSize": [
+        220,
+        316
+      ],
+      "relativeToCard": {
+        "left": -0.203125,
+        "top": -0.485,
+        "width": 1.71875,
+        "height": 1.58
+      }
+    },
+    "mask": {
+      "atlas": "mask-atlas.png",
+      "frameSize": [
+        128,
+        200
+      ],
+      "relativeToCard": {
+        "left": 0.0,
+        "top": 0.0,
+        "width": 1.0,
+        "height": 1.0
+      }
+    }
+  }
+}

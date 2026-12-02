@@ -5,7 +5,7 @@
    are defined here. */
 
 .cm {
-  --cm-bg: #031322;            /* the backdrop art's own navy */
+  --cm-bg: #051a28;            /* the V4 plate's own navy, under its centre */
   --cm-card: rgb(9 22 35 / 0.9);
   --cm-card-line: #1f3a50;
   --cm-control: rgb(8 21 33 / 0.88);
@@ -24,6 +24,10 @@
 }
 
 /* ------------------------------------------------------------ backdrop */
+/* One V4 plate (1715 x 847 at the 1715px reference), from just under the
+   navbar, scaled to the page width. Its last 12 columns are a screenshot
+   scrollbar, so the plate is drawn 1715/1703 wide and they fall off the
+   right edge. Taller-than-reference viewports extend it with its own navy. */
 .cm-bg {
   position: fixed;
   top: var(--nav-h);
@@ -33,28 +37,25 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 60% 45% at 50% 0%, rgb(14 66 98 / 0.35), transparent 70%),
-    radial-gradient(ellipse 40% 60% at 0% 40%, rgb(9 52 80 / 0.35), transparent 70%),
-    radial-gradient(ellipse 40% 60% at 100% 30%, rgb(9 52 80 / 0.35), transparent 70%),
-    var(--cm-bg);
+  background: var(--cm-bg);
 }
-.cm-bg__edge {
+.cm-bg__plate {
   position: absolute;
+  left: 0;
   top: 0;
-  height: 100%;
-  width: auto;
-  max-width: 24vw;
-  object-fit: cover;
-  user-select: none;
-  animation: cm-drift 26s ease-in-out infinite alternate;
+  width: calc(100% * 1715 / 1703);
+  aspect-ratio: 1715 / 847;
+  background: url('/sceneit-art/backgrounds/community-reviews.png') 0 0 / 100% 100% no-repeat;
 }
-.cm-bg__edge--left { left: 0; object-position: left top; }
-.cm-bg__edge--right { right: 0; object-position: right top; animation-delay: -13s; }
-@keyframes cm-drift {
-  from { transform: translateY(0); }
-  to { transform: translateY(-8px); }
+@media (max-aspect-ratio: 1703 / 917) {
+  .cm-bg__plate {
+    -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent);
+    mask-image: linear-gradient(180deg, #000 86%, transparent);
+  }
 }
+/* narrow screens: the plate's supplied edge crops, cropped at the outside
+   edges and faded under the content (see the 900px query) */
+.cm-bg__edge { display: none; }
 
 /* ------------------------------------------------------------ column */
 .cm__column {
@@ -85,19 +86,19 @@
 }
 
 /* ------------------------------------------------------------ heading */
-.cm-head { padding-top: 10px; }
+.cm-head { padding-top: 16px; }
 .cm-title {
   display: flex;
   align-items: center;
   gap: 22px;
-  font-size: 46px;
+  font-size: 50px;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.1;
   color: var(--ink);
 }
 .cm-title .icon { color: var(--accent); flex: none; filter: drop-shadow(0 0 8px rgb(var(--accent-rgb) / 0.45)); }
-.cm-sub { margin-top: 10px; font-size: 19px; color: var(--cm-ink-2); }
+.cm-sub { margin-top: 16px; font-size: 20px; color: var(--cm-ink-2); }
 .cm-head--center { text-align: center; padding-top: 8px; }
 .cm-head--center .cm-title { justify-content: center; gap: 20px; font-size: 43px; }
 .cm-head--center .cm-sub { margin-top: 8px; font-size: 17.5px; }
@@ -108,9 +109,19 @@
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
-  margin-top: 28px;
+  margin-top: 32px;
 }
-.cm-toolbar__end { margin-left: auto; display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
+.cm-toolbar__end {
+  /* basis 0 so the row only wraps when even a squeezed search won't fit */
+  flex: 1 1 0;
+  min-width: 470px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 26px;
+}
+.cm-toolbar__end > .cm-search { flex: 0 1 325px; min-width: 220px; }
 
 .cm-toolbar .seg {
   padding: 0;
@@ -120,9 +131,9 @@
   box-shadow: none;
 }
 .cm-toolbar .seg__opt {
-  height: 46px;
-  padding: 0 34px;
-  font-size: 17px;
+  height: 52px;
+  padding: 0 38px;
+  font-size: 19px;
   font-weight: 600;
   color: var(--ink);
 }
@@ -137,7 +148,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  height: 46px;
+  height: 52px;
   border: 1px solid var(--cm-control-line);
   border-radius: var(--r-pill);
   background: var(--cm-control);
@@ -161,15 +172,18 @@
 .cm-select:focus-within { border-color: var(--accent); box-shadow: var(--glow); }
 .cm-select select:focus { outline: none; }
 .cm-select--genre select { padding-left: 32px; }
-.cm-toolbar__end > .cm-select { width: 169px; }
+.cm-toolbar__end > .cm-select { width: 189px; flex: none; }
+@media (min-width: 901px) {
+  .cm-toolbar__end > .cm-select select { font-size: 19px; padding-left: 58px; }
+}
 .cm-toolbar__end > .cm-select select { width: 100%; }
 
 .cm-search {
   position: relative;
   display: flex;
   align-items: center;
-  width: 290px;
-  height: 46px;
+  width: 325px;
+  height: 52px;
   border: 1.5px solid rgb(var(--accent-rgb) / 0.85);
   border-radius: var(--r-pill);
   background: rgb(4 17 27 / 0.86);
@@ -183,8 +197,8 @@
   border-radius: inherit;
   background: transparent;
   color: var(--ink);
-  font: 400 17px var(--font);
-  padding: 0 40px 0 54px;
+  font: 400 19px var(--font);
+  padding: 0 40px 0 62px;
 }
 .cm-search input::placeholder { color: #93a6b8; }
 .cm-search input:focus { outline: none; }
@@ -248,15 +262,15 @@
 .cm-score small { font-size: 0.55em; font-weight: 600; color: var(--cm-ink-2); }
 
 /* ------------------------------------------------------------ reviews */
-.cm-feed { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 15px; }
+.cm-feed { list-style: none; margin: 32px 0 0; padding: 0; display: grid; gap: 15px; }
 
 .cm-card {
   position: relative;
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 36px;
-  min-height: 200px;
-  padding: 18px 120px 16px 24px;
+  grid-template-columns: 157px minmax(0, 1fr);
+  gap: 40px;
+  min-height: 222px;
+  padding: 20px 120px 18px 27px;
   border: 1px solid var(--cm-card-line);
   border-radius: 16px;
   background: var(--cm-card);
@@ -264,8 +278,8 @@
 }
 .cm-card__poster {
   align-self: start;
-  width: 140px;
-  height: 163px;
+  width: 157px;
+  height: 183px;
   padding: 0;
   overflow: hidden;
   border-radius: 10px;
@@ -286,19 +300,19 @@
   text-align: center;
 }
 .cm-card__main { min-width: 0; display: flex; flex-direction: column; padding-top: 1px; }
-.cm-card__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; color: var(--cm-ink-2); }
+.cm-card__meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 19px; color: var(--cm-ink-2); }
 .cm-card__author { display: inline-flex; align-items: center; gap: 14px; color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
 .cm-card__author:hover { color: var(--accent-2); }
 .cm-card__dot { color: var(--cm-ink-3); }
-.cm-card__title { margin-top: 8px; font-size: 27px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
+.cm-card__title { margin-top: 10px; font-size: 30px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.2; }
 .cm-card__title button { padding: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
 .cm-card__title button:hover { color: var(--accent-2); }
 .cm-card__year { font-weight: 500; color: var(--cm-ink-3); }
 .cm-card__body { margin-top: 9px; display: grid; justify-items: start; gap: 6px; }
-.cm-card__text { max-width: 660px; font-size: 18px; line-height: 1.42; color: #e8eef5; white-space: pre-line; overflow-wrap: anywhere; }
+.cm-card__text { max-width: 660px; font-size: 20px; line-height: 1.42; color: #e8eef5; white-space: pre-line; overflow-wrap: anywhere; }
 .cm-card__text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .cm-card__tag { padding: 2px 8px; border-radius: 6px; background: rgb(255 255 255 / 0.07); color: var(--cm-ink-2); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
-.cm-card__score { position: absolute; top: 18px; right: 24px; }
+.cm-card__score { position: absolute; top: 20px; right: 27px; min-width: 76px; font-size: 26px; }
 
 .cm-spoiler {
   position: relative;
@@ -332,7 +346,7 @@
 .cm-spoiler:hover .cm-spoiler__label, .cm-spoiler:focus-visible .cm-spoiler__label { color: var(--accent-2); }
 
 .cm-card__actions { margin-top: auto; padding-top: 8px; display: flex; align-items: center; gap: 50px; }
-.cm-card__comments { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-size: 18px; font-weight: 600; text-decoration: none; }
+.cm-card__comments { display: inline-flex; align-items: center; gap: 12px; color: var(--ink); font-size: 20px; font-weight: 600; text-decoration: none; }
 .cm-card__comments:hover { color: var(--accent-2); }
 
 /* ------------------------------------------------------------ leaderboard */
@@ -582,7 +596,8 @@
 
 /* ------------------------------------------------------------ smaller screens */
 @media (max-width: 1280px) {
-  .cm-bg__edge { opacity: 0.7; }
+  /* the plate's side art now runs under the column: keep text crisp */
+  .cm { --cm-card: rgb(9 22 35 / 0.96); }
   .cm__column, .cm--leaderboard .cm__column { width: min(1060px, calc(100% - 2 * var(--page-x))); }
   .cm-podium { width: 78%; }
 }
@@ -599,7 +614,28 @@
 }
 
 @media (max-width: 900px) {
-  .cm-bg__edge { opacity: 0.32; max-width: 34vw; }
+  .cm-bg__plate { display: none; }
+  .cm-bg__edge {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: min(34vw, 150px);
+    opacity: 0.6;
+  }
+  .cm-bg__edge--left {
+    left: 0;
+    background: url('/sceneit-art/layers/community-left-art.png') left top / auto 100% no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, #000 45%, transparent);
+    mask-image: linear-gradient(90deg, #000 45%, transparent);
+  }
+  .cm-bg__edge--right {
+    right: 0;
+    /* the crop's last 4 columns are screenshot scrollbar: push them off */
+    background: url('/sceneit-art/layers/community-right-art.png') right -5px top / auto 100% no-repeat;
+    -webkit-mask-image: linear-gradient(270deg, #000 45%, transparent);
+    mask-image: linear-gradient(270deg, #000 45%, transparent);
+  }
   .cm__column, .cm--leaderboard .cm__column { width: calc(100% - 28px); max-width: none; }
   .cm .cm__tabs { position: static; display: flex; justify-content: center; padding-top: 16px; }
   .cm-head { padding-top: 14px; }
@@ -607,7 +643,7 @@
   .cm-title .icon { width: 32px; height: 32px; }
   .cm-sub { font-size: 16px; }
   .cm-toolbar { margin-top: 18px; gap: 12px; }
-  .cm-toolbar__end { margin-left: 0; width: 100%; gap: 12px; flex-wrap: nowrap; }
+  .cm-toolbar__end { flex: 1 1 100%; min-width: 0; margin-left: 0; width: 100%; gap: 12px; flex-wrap: nowrap; }
   .cm-toolbar__end .cm-search { flex: 1; min-width: 0; width: auto; }
   .cm-toolbar__end > .cm-select { width: auto; flex: none; }
   .cm-select select { font-size: 15px; padding: 0 34px 0 44px; }
@@ -665,6 +701,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cm-bg__edge { animation: none; }
   .cm-card__poster img, .cm-pod__poster, .like__btn .icon { transition: none; }
 }

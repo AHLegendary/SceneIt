@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import Poster from '../../components/Poster.jsx'
 import ReviewEditor from '../../components/ReviewEditor.jsx'
-import Sparkles from '../../components/Sparkles.jsx'
-import BlueFire from './BlueFire.jsx'
+import { preloadSelectionFx, playSelectionFx, rankMovement } from './selectionFx.js'
+import './rankingFlow.css'
 import { posterUrl } from '../../lib/localStore.js'
 import { moderateText } from '../../lib/moderation.js'
 import { fetchMyReview, saveReview } from '../../lib/reviews.js'
@@ -31,14 +31,28 @@ import {
   tiersInCategory,
 } from './scores.js'
 
-// How long a pick's animation runs before the answer is applied.
-const PICK_MS = 900
+// A tie has no winner or loser: a short symmetric glow, then the answer.
+const TIE_MS = 600
+const ART = '/sceneit-art'
+const FEEL_ICONS = { loved: 'sentiment-heart', okay: 'sentiment-star', meh: 'sentiment-sad' }
 
 // Rank of a movie in a list of tiers, or null if it isn't there.
 function rankOf(tiers, id) {
   const ranks = tierRanks(tiers)
   const at = tiers.findIndex((tier) => tier.some((m) => m.id === id))
   return at === -1 ? null : ranks[at]
+}
+
+// Movie id -> canonical rank (tied movies share one) for a whole list.
+function ranksById(tiers) {
+  const ranks = tierRanks(tiers)
+  const map = new Map()
+  tiers.forEach((tier, i) => tier.forEach((m) => map.set(m.id, ranks[i])))
+  return map
+}
+
+function prefersReducedMotion() {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 // Full-screen flow for placing one movie in My List: a newly watched movie,
@@ -57,7 +71,14 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
     const current = getMyTiers()
     const others = current.map((tier) => tier.filter((m) => m.id !== movie.id)).filter((tier) => tier.length)
     const previous = current.flat().find((m) => m.id === movie.id)
-    return { oldRank: rerank ? rankOf(current, movie.id) : null, oldCategory: previous?.category ?? null, others }
+    return {
+      oldRank: rerank ? rankOf(current, movie.id) : null,
+      oldCategory: previous?.category ?? null,
+      others,
+      // Every movie's rank before this whole ranking action, for the result
+      // screen's up/down markers.
+      beforeRanks: ranksById(current),
+    }
   })
   const [category, setCategory] = useState(null)
   // Insertion states inside the chosen category; empty until one is picked.
@@ -66,6 +87,8 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   // 'saving' | 'saved' | 'failed'
   const [saveStatus, setSaveStatus] = useState('saving')
   const [saveError, setSaveError] = useState(null)
+  // Ranks read back from the saved list, once the save has succeeded.
+  const [afterRanks, setAfterRanks] = useState(null)
   // True once the review step has been finished or skipped.
   const [reviewed, setReviewed] = useState(false)
   const titleId = useId()
@@ -80,28 +103,118 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
     setHistory([startInsertion(tiersInCategory(setup.others, id), movie)])
   }
 
-  // A pick plays a short animation first: the winner grows and shifts toward
-  // the middle, the loser burns up in blue fire, then the answer is applied
-  // and the next opponent slides in.
-  const [anim, setAnim] = useState(null) // { choice, opponentId }
+  // A pick locks input, works out the answer once (existing binary insertion),
+  // then plays the supplied 3 s effect while the current pair stays on
+  // screen: the winner keeps the repo's enlargement with the cyan glow and
+  // ticks, the loser burns away. Only then is the answer applied, so the next
+  // pair (or the save, after the last comparison) replaces this one in a
+  // single render. Reduced motion, or art that failed to load, applies the
+  // answer straight away.
+  const [anim, setAnim] = useState(null) // { choice, phase: 'play' | 'hold' }
+  const lock = useRef(false)
+  const run = useRef(null) // { cancel, release } of the effect on screen
+  const fxAssets = useRef(null)
   const reduced = useRef(false)
+  const alive = useRef(true)
+  const head = useRef(null)
+  const slots = { [NEW]: useRef(null), [OPPONENT]: useRef(null) }
+  const cards = { [NEW]: useRef(null), [OPPONENT]: useRef(null) }
+
   useEffect(() => {
-    reduced.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    alive.current = true
+    reduced.current = prefersReducedMotion()
+    if (!reduced.current) {
+      preloadSelectionFx()
+        .then((assets) => { if (alive.current) fxAssets.current = assets })
+        .catch((e) => console.error('Selection effect unavailable:', e))
+    }
+    return () => {
+      alive.current = false
+      run.current?.cancel()
+      run.current = null
+      lock.current = false
+    }
   }, [])
 
-  function choose(choice) {
-    if (!state || done || anim) return
-    const apply = () => {
-      setAnim(null)
-      setHistory((h) => [...h, answer(h[h.length - 1], choice)])
+  // The new pair is on screen (or the flow moved on): drop the old overlays
+  // and masks before the browser paints, so the burned card can't flash back.
+  useLayoutEffect(() => {
+    if (!anim && run.current) {
+      run.current.release()
+      run.current = null
     }
-    if (reduced.current) return apply()
-    setAnim({ choice, opponentId: opponent.id })
-    setTimeout(apply, PICK_MS)
+  }, [anim])
+
+  function commit(next) {
+    lock.current = false
+    setAnim(null)
+    setHistory((h) => [...h, next])
   }
 
-  // Undo the last comparison, or go back to the category question.
+  // After the effect: the next comparison right away, or (last answer) hold
+  // the burned pair while the ranking saves, then go to the existing result flow.
+  function afterEffect(next, current) {
+    if (!alive.current || run.current !== current) return
+    if (!isDone(next)) return commit(next)
+    setAnim((a) => (a ? { ...a, phase: 'hold' } : a))
+    saveStarted.current = true
+    save(next).then(() => {
+      if (alive.current && run.current === current) commit(next)
+    })
+    return undefined
+  }
+
+  function choose(choice) {
+    if (!state || done || lock.current) return
+    lock.current = true
+    const next = answer(state, choice)
+    const assets = fxAssets.current
+    if (reduced.current || (!assets && choice !== TIE)) return commit(next)
+
+    let current
+    if (choice === TIE) {
+      let timer
+      const finished = new Promise((resolve) => { timer = setTimeout(resolve, TIE_MS) })
+      current = { cancel: () => clearTimeout(timer), release() {} }
+      finished.then(() => afterEffect(next, current))
+    } else {
+      const loser = choice === NEW ? OPPONENT : NEW
+      const fx = playSelectionFx({
+        assets,
+        winnerWrapper: slots[choice].current,
+        loserWrapper: slots[loser].current,
+        loserCard: cards[loser].current,
+        // The atlases are drawn for a card on the right losing / on the left
+        // winning: flip placement for the other side so the plume and the
+        // ticks open outward, away from the VS ring, and fade anything above
+        // the heading block so no text is covered.
+        mirrorWinner: choice === OPPONENT,
+        mirrorLoser: loser === NEW,
+        clipTop: head.current ? head.current.getBoundingClientRect().bottom + 6 : null,
+      })
+      current = fx
+      fx.done.then(({ cancelled }) => { if (!cancelled) afterEffect(next, current) })
+    }
+    run.current = current
+    setAnim({ choice, phase: 'play' })
+    return undefined
+  }
+
+  // Stops a pick that is still playing and puts the pair back as it was.
+  function cancelPick() {
+    run.current?.cancel()
+    run.current = null
+    lock.current = false
+    setAnim(null)
+  }
+
+  // Undo the last comparison, or go back to the category question. During a
+  // pick's effect, Back cancels that pick (it hasn't been applied yet).
   function undo() {
+    if (anim) {
+      if (anim.phase === 'play') cancelPick()
+      return
+    }
     if (history.length > 1) setHistory((h) => h.slice(0, -1))
     else {
       setCategory(null)
@@ -109,10 +222,12 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
     }
   }
 
-  async function save() {
+  async function save(final = state) {
     setSaveStatus('saving')
     try {
-      await placeMovie(movie.id, { category, ...finalPlacement(state) })
+      await placeMovie(movie.id, { category, ...finalPlacement(final) })
+      const saved = getMyTiers()
+      setAfterRanks(saved.some((tier) => tier.some((m) => m.id === movie.id)) ? ranksById(saved) : null)
       setSaveStatus('saved')
     } catch (e) {
       setSaveError(e.message)
@@ -161,7 +276,9 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   }
 
   let body
+  let step = 'compare'
   if (!category) {
+    step = 'sentiment'
     body = (
       <FeelingStep
         titleId={titleId}
@@ -172,10 +289,13 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
       />
     )
   } else if (done && !reviewed && saveStatus === 'saving') {
+    step = 'review'
     body = <SavingStep titleId={titleId} />
   } else if (done && !reviewed && saveStatus === 'saved') {
+    step = 'review'
     body = <ReviewStep titleId={titleId} movie={movie} onDone={() => setReviewed(true)} />
   } else if (done) {
+    step = 'result'
     body = (
       <Placed
         titleId={titleId}
@@ -184,9 +304,11 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
         tiers={placedTiers()}
         tied={finalPlacement(state).tied}
         oldRank={setup.oldRank}
+        beforeRanks={setup.beforeRanks}
+        afterRanks={afterRanks}
         saveStatus={saveStatus}
         saveError={saveError}
-        onRetry={save}
+        onRetry={() => save()}
         onRankAnother={onRankAnother}
         onSeeList={onSeeList}
       />
@@ -194,8 +316,11 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   } else {
     body = (
       <>
-        <header className="compare__head">
-          <h2 className="compare__title" id={titleId}>Which did you like more?</h2>
+        <header className="compare__head" ref={head}>
+          <h2 className="compare__title" id={titleId}>
+            <img className="cine-icon cine-icon--trophy" src={`${ART}/icons/comparison-trophy.png`} alt="" aria-hidden="true" />
+            Which did you like more?
+          </h2>
           <p className="compare__progress" aria-live="polite">
             {getCategory(category).label} · Comparison {state.comparisons + 1} of up to {maxComparisons(state.tiers.length)}
           </p>
@@ -205,29 +330,37 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
         </header>
 
         <div className={`duel${anim ? ' is-animating' : ''}${anim?.choice === TIE ? ' is-tie' : ''}`}>
-          <PickCard
-            movie={movie}
-            badge={rerank ? 'Reranking' : 'Just watched'}
-            onPick={() => choose(NEW)}
-            hint="←"
-            state={anim ? (anim.choice === NEW ? 'win win-left' : anim.choice === TIE ? 'tie' : 'burn') : null}
-          />
+          <div className="pick-slot" ref={slots[NEW]}>
+            <PickCard
+              cardRef={cards[NEW]}
+              movie={movie}
+              badge={rerank ? 'Reranking' : 'Just watched'}
+              onPick={() => choose(NEW)}
+              hint="←"
+              side="left"
+              state={anim ? (anim.choice === NEW ? 'win' : anim.choice === TIE ? 'tie' : 'burn') : null}
+            />
+          </div>
           <span className="duel__vs" aria-hidden="true">vs</span>
-          <PickCard
-            key={opponent.id}
-            movie={opponent}
-            onPick={() => choose(OPPONENT)}
-            hint="→"
-            state={anim ? (anim.choice === OPPONENT ? 'win win-right' : anim.choice === TIE ? 'tie' : 'burn') : 'enter'}
-          />
+          <div className="pick-slot" ref={slots[OPPONENT]}>
+            <PickCard
+              key={opponent.id}
+              cardRef={cards[OPPONENT]}
+              movie={opponent}
+              onPick={() => choose(OPPONENT)}
+              hint="→"
+              side="right"
+              state={anim ? (anim.choice === OPPONENT ? 'win' : anim.choice === TIE ? 'tie' : 'burn') : 'enter'}
+            />
+          </div>
         </div>
 
         <footer className="compare__foot">
-          <button type="button" className="ghost" onClick={undo}>
+          <button type="button" className="ghost" onClick={undo} disabled={anim?.phase === 'hold'}>
             <Icon name="undo" size={16} />
             {history.length > 1 ? 'Undo' : 'Back'}
           </button>
-          <button type="button" className="ghost ghost--tie" onClick={() => choose(TIE)}>
+          <button type="button" className="ghost ghost--tie" onClick={() => choose(TIE)} disabled={Boolean(anim)}>
             <Icon name="equal" size={16} />
             It's a tie
             <kbd className="pick__key" aria-hidden="true">↓</kbd>
@@ -239,7 +372,7 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   }
 
   return (
-    <div className="overlay overlay--solid">
+    <div className={`overlay overlay--solid cine-rank cine-rank--${step}`}>
       <div ref={trapRef} className="compare" role="dialog" aria-modal="true" aria-labelledby={titleId}>
         <button
           type="button"
@@ -324,7 +457,9 @@ function ReviewStep({ titleId, movie, onDone }) {
 
   return (
     <div className="reviewstep">
-      <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="md" />
+      <span className="cine-poster cine-poster--review">
+        <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
+      </span>
       <h2 className="compare__title" id={titleId}>Add a review of {movie.title}?</h2>
       <p className="compare__progress">Optional. Your ranking is already saved.</p>
       <ReviewEditor
@@ -354,7 +489,9 @@ function ReviewStep({ titleId, movie, onDone }) {
 function FeelingStep({ titleId, movie, rerank, current, onPick }) {
   return (
     <div className="feel">
-      <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="lg" />
+      <span className="cine-poster cine-poster--feel">
+        <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="lg" />
+      </span>
       <h2 className="compare__title" id={titleId}>How did you feel about {movie.title}?</h2>
       <p className="compare__progress">
         {rerank ? 'Keep your answer, or change it.' : 'Then we\'ll compare it with others you felt the same about.'}
@@ -368,6 +505,7 @@ function FeelingStep({ titleId, movie, rerank, current, onPick }) {
             onClick={() => onPick(c.id)}
             autoFocus={i === 0}
           >
+            <img className="cine-icon feel__icon" src={`${ART}/icons/${FEEL_ICONS[c.id]}.png`} alt="" aria-hidden="true" />
             <span className="feel__label">{c.label}</span>
             <span className="feel__range">{c.range}</span>
             {c.id === current && <span className="feel__now">Current</span>}
@@ -379,15 +517,15 @@ function FeelingStep({ titleId, movie, rerank, current, onPick }) {
   )
 }
 
-function PickCard({ movie, badge, onPick, hint, state }) {
+function PickCard({ movie, badge, onPick, hint, side, state, cardRef }) {
   return (
     <button
+      ref={cardRef}
       type="button"
-      className={`pick${state ? ` ${state.split(' ').map((k) => `pick--${k}`).join(' ')}` : ''}`}
+      className={`pick pick--${side}${state ? ` pick--${state}` : ''}`}
       onClick={onPick}
       aria-label={`I liked ${movie.title} more`}
     >
-      {state === 'burn' && <BlueFire duration={PICK_MS} />}
       {badge && <span className="pick__badge">{badge}</span>}
       <span className="pick__body">
         <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="lg" />
@@ -401,9 +539,30 @@ function PickCard({ movie, badge, onPick, hint, state }) {
   )
 }
 
+// Live position change for one row of the result screen, from the canonical
+// ranks before this ranking started and after it saved.
+const MOVE_LABEL = {
+  up: (n) => `Moved up ${n} ${n === 1 ? 'position' : 'positions'}`,
+  down: (n) => `Moved down ${n} ${n === 1 ? 'position' : 'positions'}`,
+  same: () => 'No change',
+  new: () => 'New to your list',
+}
+function Movement({ before, after }) {
+  const move = rankMovement(before, after)
+  if (move.kind === 'unavailable') return <span className="placed__move" />
+  const label = MOVE_LABEL[move.kind](move.amount)
+  return (
+    <span className={`placed__move placed__move--${move.kind}`} role="img" aria-label={label} title={label}>
+      {move.kind === 'up' && <img src={`${ART}/icons/rank-up-triangle.png`} alt="" aria-hidden="true" />}
+      {move.kind === 'down' && <img src={`${ART}/icons/rank-down-triangle.png`} alt="" aria-hidden="true" />}
+      <span aria-hidden="true">{move.kind === 'new' ? 'NEW' : move.kind === 'same' ? '–' : move.amount}</span>
+    </span>
+  )
+}
+
 // Result screen: where the movie landed, its score once unlocked, and the
 // movies around it for context.
-function Placed({ titleId, movie, category, tiers, tied, oldRank, saveStatus, saveError, onRetry, onRankAnother, onSeeList }) {
+function Placed({ titleId, movie, category, tiers, tied, oldRank, beforeRanks, afterRanks, saveStatus, saveError, onRetry, onRankAnother, onSeeList }) {
   const ranks = tierRanks(tiers)
   const rows = tiers.flatMap((tier, i) => tier.map((m) => ({ movie: m, rank: ranks[i], tier: i })))
   const at = rows.findIndex((r) => r.movie.id === movie.id)
@@ -446,11 +605,7 @@ function Placed({ titleId, movie, category, tiers, tied, oldRank, saveStatus, sa
 
   return (
     <div className="placed">
-      <Sparkles count={34} seed={3} />
       <p className="placed__eyebrow">{eyebrow}</p>
-      <span className="placed__burst" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, i) => <i key={i} style={{ '--i': i }} />)}
-      </span>
       <h2 className="placed__rank" id={titleId}>
         #{shown}
         <span> of {count}</span>
@@ -472,6 +627,9 @@ function Placed({ titleId, movie, category, tiers, tied, oldRank, saveStatus, sa
             <span className="placed__num">{r.rank}</span>
             <Poster title={r.movie.title} src={posterUrl(r.movie, 'w154')} size="sm" />
             <span className="placed__name">{r.movie.title}</span>
+            {saveStatus === 'saved' && (
+              <Movement before={beforeRanks.get(r.movie.id)} after={afterRanks ? afterRanks.get(r.movie.id) : r.rank} />
+            )}
             {scores && <span className="placed__val">{scores.get(r.movie.id).toFixed(1)}</span>}
           </li>
         ))}

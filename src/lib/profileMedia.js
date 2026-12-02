@@ -1,18 +1,21 @@
-// Profile pictures and banners. Images are resized in the browser, then sent
-// to /api/profile/media, which stores them in the public `profile-media`
-// bucket at <user id>/<kind>.jpg. Pages build the URL from the user id, so
-// nothing has to be stored in the profiles table.
+// Profile pictures. Images are resized in the browser, then sent to
+// /api/profile/media, which stores them in the public `profile-media` bucket
+// at <user id>/<kind>.jpg. Pages build the URL from the user id, so nothing
+// has to be stored in the profiles table.
+//
+// The profile header uses fixed SceneIt artwork, so the app no longer uploads
+// custom banners. The API still accepts kind 'banner' (unchanged contract) and
+// banners stored earlier stay where they are; nothing here deletes them.
 
 import { supabase } from './supabase.js'
 
 export const IMAGE_LIMITS = {
   avatar: { width: 512, height: 512 },
-  banner: { width: 1600, height: 600 },
 }
 export const UPLOAD_ERROR = "Couldn't upload that image. Check your connection and try again."
 export const NOT_AN_IMAGE = 'Choose an image file (JPEG, PNG or WebP).'
 
-// Public URL of a user's avatar or banner. The image may not exist; show a
+// Public URL of a user's avatar. The image may not exist; show a
 // fallback when it fails to load. `version` busts the cache after an upload.
 export function profileImageUrl(userId, kind, version = '') {
   const base = import.meta.env.VITE_SUPABASE_URL
@@ -21,7 +24,7 @@ export function profileImageUrl(userId, kind, version = '') {
 }
 
 // Shrinks and centre-crops an image file so uploads stay small: avatars
-// become a 512px square, banners a 1600×600 strip. Returns a JPEG data URL.
+// become a 512px square. Returns a JPEG data URL.
 export function resizeImage(file, { width, height }) {
   return new Promise((resolve, reject) => {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return reject(new Error(NOT_AN_IMAGE))
@@ -63,9 +66,10 @@ async function call(method, body, query = '') {
   return json
 }
 
-// Uploads an avatar or banner for the signed-in user. Returns its URL
-// (cache-busted) so the page can show it right away.
+// Uploads an avatar for the signed-in user. Returns its URL (cache-busted)
+// so the page can show it right away.
 export async function uploadProfileImage(kind, file) {
+  if (!IMAGE_LIMITS[kind]) throw new Error(UPLOAD_ERROR)
   const image = await resizeImage(file, IMAGE_LIMITS[kind])
   const { url } = await call('PUT', { kind, image })
   return url

@@ -34,7 +34,8 @@ const REVIEWS_ERROR = "Couldn't load some of the reviews. Check your connection 
 //   isOwner       your own profile: reviews can be edited and deleted
 //   fullListHref  link to the plain ranked list
 //   onOpen        opens a movie's details (movie id)
-export default function RecentlyRanked({ userId, username, tiers, isOwner = false, fullListHref, onOpen }) {
+//   headingIcon   optional node shown before the heading (defaults to the clapper icon)
+export default function RecentlyRanked({ userId, username, tiers, isOwner = false, fullListHref, onOpen, headingIcon }) {
   const { recalled, save } = useNavMemory(`recent:${userId}`)
   const [query, setQuery] = useState(recalled?.query ?? '')
   // TMDb ids, newest first. null until the first load finishes; after that a
@@ -163,7 +164,7 @@ export default function RecentlyRanked({ userId, username, tiers, isOwner = fals
   return (
     <section className="recent" aria-label="Recently ranked">
       <div className="recent__head">
-        <h2 className="recs__title"><Icon name="clapper" size={20} /> Recently ranked</h2>
+        <h2 className="recs__title">{headingIcon ?? <Icon name="clapper" size={20} />} Recently ranked</h2>
         {fullListHref && total > 0 && (
           <a className="profile__link" href={fullListHref}>View full list</a>
         )}
