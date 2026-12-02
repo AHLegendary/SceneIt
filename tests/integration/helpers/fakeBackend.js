@@ -873,9 +873,10 @@ export class FakeBackend {
     const commentId = table === 'reviews' ? null : row.id
     const tokens = this.mentionHandles(row.body)
     const onPost = (m) => m.review_id === reviewId && m.comment_id === commentId
-    this.mentions = this.mentions.filter((m) => !(onPost(m) && !tokens.includes(m.handle.toLowerCase())))
+    // 20261202020100: a removed mention stays (tombstone), so removal is sticky.
+    this.mentions = this.mentions.filter((m) => !(onPost(m) && !m.removed_at && !tokens.includes(m.handle.toLowerCase())))
     for (const tok of tokens) {
-      if (this.mentions.filter(onPost).length >= MAX_MENTIONS) break
+      if (this.mentions.filter((m) => onPost(m) && !m.removed_at).length >= MAX_MENTIONS) break
       if (this.mentions.some((m) => onPost(m) && m.handle.toLowerCase() === tok)) continue
       const target = this.profiles.find((p) => p.username.toLowerCase() === tok)
       if (!target || target.id === row.user_id || !this.areFriends(row.user_id, target.id)) continue
@@ -900,6 +901,7 @@ export class FakeBackend {
     if ((reviewIds ?? []).length > 100 || (commentIds ?? []).length > 100) throw pgError('too_many_ids', '22023')
     return this.mentions
       .filter((m) => !m.removed_at)
+      .filter((m) => this.areFriends(m.author_id, m.mentioned_id)) // 20261202020100: unfriended = not linked
       .filter((m) => (m.comment_id === null ? (reviewIds ?? []).includes(m.review_id) : (commentIds ?? []).includes(m.comment_id)))
       .filter((m) => {
         const review = this.reviews.find((r) => r.id === m.review_id)
@@ -959,6 +961,29 @@ export class FakeBackend {
     return hit.length > 0
   }
 
+  // remove_tag / restore_tag (20261202020100): by notification id, recipient only.
+  setTagRemoved(uid, notificationId, removed) {
+    if (!uid) throw pgError('not_signed_in', '28000')
+    const n = this.notifications.find((x) => x.id === notificationId && x.recipient_id === uid)
+    if (!n) return false
+    let hit = []
+    if (n.type === 'mention') {
+      hit = this.mentions.filter((m) => m.mentioned_id === uid && m.review_id === n.review_id && m.comment_id === n.comment_id && Boolean(m.removed_at) !== removed)
+      if (!removed) {
+        hit = hit.filter((m) => {
+          const post = m.comment_id === null ? this.reviews.find((r) => r.id === m.review_id) : this.review_comments.find((c) => c.id === m.comment_id)
+          return Boolean(post) && this.mentionHandles(post.body).includes(m.handle.toLowerCase())
+        })
+      }
+    } else if (n.type === 'watched_with') {
+      hit = this.watched_with.filter((w) => w.friend_id === uid && w.user_id === n.actor_id && w.movie_id === n.movie_id && Boolean(w.removed_at) !== removed)
+      if (!removed) hit = hit.filter((w) => this.rankings.some((r) => r.user_id === w.user_id && r.movie_id === w.movie_id))
+    }
+    const stamp = removed ? this.now() : null
+    for (const row of hit) row.removed_at = stamp
+    return hit.length > 0
+  }
+
   // The tagger's review of a watched-with movie, when the viewer may see it.
   watchedWithReview(uid, n) {
     return this.reviews.find((r) => r.user_id === n.actor_id && r.movie_id === n.movie_id && !r.hidden_at && this.canView(uid, r.user_id)) ?? null
@@ -970,6 +995,7 @@ export class FakeBackend {
       const m = this.mentions.find((x) => x.mentioned_id === n.recipient_id && x.review_id === n.review_id && x.comment_id === n.comment_id && !x.removed_at)
       const review = m && this.reviews.find((r) => r.id === m.review_id)
       if (!review || !this.canView(uid, review.user_id) || review.hidden_at) return false
+      if (!this.areFriends(m.author_id, m.mentioned_id)) return false
       if (m.comment_id === null) return true
       const comment = this.review_comments.find((c) => c.id === m.comment_id)
       return Boolean(comment) && !comment.hidden_at
@@ -1622,6 +1648,10 @@ class FakeClient {
         case 'set_watched_with':
           if (!uid) return { data: null, error: pgError('permission denied for function set_watched_with', '42501') }
           return { data: b.setWatchedWith(uid, args.p_movie_id, args.p_user_ids), error: null }
+        case 'remove_tag':
+        case 'restore_tag':
+          if (!uid) return { data: null, error: pgError(`permission denied for function ${name}`, '42501') }
+          return { data: b.setTagRemoved(uid, args.p_notification_id, name === 'remove_tag'), error: null }
         case 'remove_my_mention':
           if (!uid) return { data: null, error: pgError('permission denied for function remove_my_mention', '42501') }
           return { data: b.removeMyMention(uid, args.p_review_id, args.p_comment_id ?? null), error: null }
@@ -1907,7 +1937,16 @@ class Query {
       case 'blend_members': return b.isBlendMember(ctx.uid, row.blend_id)
       case 'blend_invites': return ctx.uid !== null && (row.inviter_id === ctx.uid || row.invitee_id === ctx.uid)
       case 'notifications': return ctx.uid !== null && row.recipient_id === ctx.uid
-      case 'mentions': return ctx.uid !== null && (row.author_id === ctx.uid || row.mentioned_id === ctx.uid)
+      case 'mentions': {
+        if (ctx.uid === null) return false
+        if (row.author_id === ctx.uid) return true
+        if (row.mentioned_id !== ctx.uid || row.removed_at) return false
+        const review = b.reviews.find((r) => r.id === row.review_id)
+        if (!review || review.hidden_at || !b.reviewVisible(ctx.uid, review)) return false
+        if (row.comment_id === null) return true
+        const comment = b.review_comments.find((c) => c.id === row.comment_id)
+        return Boolean(comment) && !comment.hidden_at
+      }
       case 'watched_with': return ctx.uid !== null && (row.user_id === ctx.uid || row.friend_id === ctx.uid)
       case 'movies': return true
       case 'movie_ratings': return false // only the service role (handled above) reads it
