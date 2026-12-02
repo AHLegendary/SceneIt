@@ -159,7 +159,7 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
 
         <section className="login-panel">
           <Icon name="clapper" className="login-panel__mark" size={76} />
-          <h1 className="login-title">
+          <h1 className="login-title" aria-label={isSignUp ? undefined : 'Log in to SceneIt'}>
             {isSignUp ? 'Create your SceneIt account' : (
               <>
                 <span className="login-title__desktop">Log in to SceneIt</span>
