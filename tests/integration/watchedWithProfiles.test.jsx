@@ -122,7 +122,10 @@ describe('where a watched-with notification leads', () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/u/Alice_99/watched-with/${DUNE.tmdb_id}`))
     const picked = await screen.findByRole('group', { name: DUNE.title, current: true })
     expect(picked.classList.contains('is-flash')).toBe(true)
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
+    await waitFor(() => {
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'center', inline: 'center' })
+      expect(Element.prototype.scrollIntoView.mock.contexts).toContain(picked)
+    })
     expect(screen.getByRole('heading', { name: 'Alice_99' })).toBeTruthy()
   })
 
