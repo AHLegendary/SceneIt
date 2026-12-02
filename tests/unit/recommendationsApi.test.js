@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler, { MAX_SEEDS } from '../../api/movies/recommendations.js';
+import handler, { MAX_SEEDS } from '../../api/_lib/movies/recommendations.js';
 
 function mockRes() {
   const res = { headers: {} };
