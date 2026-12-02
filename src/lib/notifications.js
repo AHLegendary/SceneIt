@@ -31,6 +31,7 @@ import { getState as getAccount, subscribe as subscribeAccount } from './supabas
 
 export const LOAD_ERROR = "Couldn't load your notifications. Check your connection and try again."
 export const OPEN_ERROR = "Couldn't open that notification. Check your connection and try again."
+export const UNTAG_ERROR = "Couldn't update that tag. Check your connection and try again."
 
 const REFRESH_MS = 60 * 1000
 
@@ -231,4 +232,13 @@ export async function openNotification(id) {
   // If an available comment has no address to go to, treat it as unavailable
   // rather than navigating nowhere.
   return { available: Boolean(row.available && href), type: row.type, href }
+}
+
+// Takes you off the post or watched-with tag a 'mention' / 'watched_with'
+// notification is about (restore = its Undo). The notification stays in the
+// local list so the panel can offer Undo; the next reload leaves it out.
+// Throws UNTAG_ERROR when the request fails.
+export async function setTagRemoved(id, removed) {
+  const { error } = await supabase.rpc(removed ? 'remove_tag' : 'restore_tag', { p_notification_id: id })
+  if (error) throw new Error(UNTAG_ERROR)
 }

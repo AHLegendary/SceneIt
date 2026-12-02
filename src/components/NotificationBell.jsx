@@ -5,6 +5,7 @@ import {
   markAllRead,
   markAllSeen,
   openNotification,
+  setTagRemoved,
   unreadCount,
   unseenCount,
 } from '../lib/notifications.js'
@@ -49,6 +50,8 @@ export default function NotificationBell({ current }) {
   const [opening, setOpening] = useState(null) // id of the row being opened
   const [openError, setOpenError] = useState(null)
   const [gone, setGone] = useState(null) // the popup message, or null
+  const [untagged, setUntagged] = useState(() => new Set()) // tags removed from this panel (Undo is offered)
+  const [untagging, setUntagging] = useState(null) // id being removed/restored
   const wrap = useRef(null)
   const panelId = useId()
   const titleId = useId()
@@ -88,6 +91,26 @@ export default function NotificationBell({ current }) {
     // Fresh list first, so what you see is what gets marked seen.
     await loadNotifications()
     await markAllSeen()
+  }
+
+  // "Remove tag" on a mention / watched-with row, and its Undo. No
+  // confirmation: Undo puts it back.
+  async function toggleTag(notification, removed) {
+    setOpenError(null)
+    setUntagging(notification.id)
+    try {
+      await setTagRemoved(notification.id, removed)
+      setUntagged((prev) => {
+        const next = new Set(prev)
+        if (removed) next.add(notification.id)
+        else next.delete(notification.id)
+        return next
+      })
+    } catch (e) {
+      setOpenError(e.message)
+    } finally {
+      setUntagging(null)
+    }
   }
 
   async function click(notification) {
@@ -156,8 +179,18 @@ export default function NotificationBell({ current }) {
               )
             ) : (
               <ul className="notif__list">
-                {list.map((n) => (
+                {list.map((n) => untagged.has(n.id) ? (
                   <li key={n.id}>
+                    <div className="notif__row notif__row--untagged" role="status">
+                      <span className="notif__dot" aria-hidden="true" />
+                      <span className="notif__text">You removed your tag.</span>
+                      <button type="button" className="notif__untag" onClick={() => toggleTag(n, false)} disabled={untagging !== null}>
+                        Undo
+                      </button>
+                    </div>
+                  </li>
+                ) : (
+                  <li key={n.id} className={isTag(n) ? 'notif__item--tag' : undefined}>
                     <button
                       type="button"
                       className={`notif__row${n.readAt ? '' : ' is-unread'}`}
@@ -174,6 +207,17 @@ export default function NotificationBell({ current }) {
                         {n.preview && <span className="notif__preview">{n.preview}</span>}
                       </span>
                     </button>
+                    {isTag(n) && (
+                      <button
+                        type="button"
+                        className="notif__untag"
+                        onClick={() => toggleTag(n, true)}
+                        disabled={untagging !== null || opening !== null}
+                        aria-label={n.type === 'watched_with' ? `Remove my watched-with tag from ${n.actorUsername ?? 'this'}` : `Remove my tag from this ${n.commentId ? 'comment' : 'review'}`}
+                      >
+                        Remove tag
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -186,6 +230,9 @@ export default function NotificationBell({ current }) {
     </div>
   )
 }
+
+// Tags you can take yourself off from the bell.
+const isTag = (n) => n.type === 'mention' || n.type === 'watched_with'
 
 // "alex commented on your review of Dune", and so on, per kind.
 function Sentence({ n }) {
