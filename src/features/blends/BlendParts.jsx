@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react'
 import Avatar from '../../components/Avatar.jsx'
 import useFocusTrap from '../../lib/useFocusTrap.js'
 import { BLEND_MAX_MEMBERS } from './blends.js'
-import { COMPATIBILITY_OPTIONS } from './compatibility.js'
 
 // Small pieces shared by the Movie Blend overview and blend pages.
 
@@ -52,17 +51,6 @@ export function BlendAvatars({ members, size = 40, showSeats = true }) {
 // The meter and its "i" explanation. compatibility comes from the server
 // (src/features/blends/compatibility.js publicCompatibility); null while it
 // loads. No number is ever shown that the server didn't compute.
-function coverageText(c) {
-  if (!c?.pairCount) return null
-  const parts = []
-  if (c.coverage.full) parts.push(`${c.coverage.full} with ${COMPATIBILITY_OPTIONS.fullShared}+ shared ranked movies`)
-  if (c.coverage.reduced) parts.push(`${c.coverage.reduced} with ${COMPATIBILITY_OPTIONS.minShared}–${COMPATIBILITY_OPTIONS.fullShared - 1} shared (rank counts for less)`)
-  if (c.coverage.genreOnly) parts.push(`${c.coverage.genreOnly} on genres only (under ${COMPATIBILITY_OPTIONS.minShared} shared)`)
-  if (c.coverage.missing) parts.push(`${c.coverage.missing} without enough rankings yet`)
-  const pairs = `${c.pairCount} member ${c.pairCount === 1 ? 'pair' : 'pairs'}`
-  return `Evidence across ${pairs}: ${parts.join('; ')}.`
-}
-
 function unavailableText(c) {
   if (!c) return 'Unavailable'
   if (c.memberCount < 2) return 'Needs 2 members'
@@ -137,26 +125,14 @@ export function CompatibilityMeter({ compatibility, loading = false, size = 'md'
       {open && (
         <div id={popId} className="mb-compat__pop" role="note">
           <p className="mb-compat__pop-title">How compatibility works</p>
-          <p>
-            For each pair of members we take the movies you&apos;ve both ranked and compare them two at a time: the same
-            order (or both tied) counts as agreement, the opposite order as disagreement, one tie as half.
-          </p>
-          <p>
-            That agreement is 70% of a pair&apos;s score once you share {COMPATIBILITY_OPTIONS.fullShared}+ ranked
-            movies, less with {COMPATIBILITY_OPTIONS.minShared}–{COMPATIBILITY_OPTIONS.fullShared - 1}. The rest is how
-            similar your genre tastes are, weighted by how high you ranked each movie. Under{' '}
-            {COMPATIBILITY_OPTIONS.minShared} shared movies only genres count. The group score is the average of every
-            pair.
-          </p>
-          {coverageText(c) && <p>{coverageText(c)}</p>}
-          {percent === null && c && c.memberCount >= 2 && (
-            <p>Each pair needs {COMPATIBILITY_OPTIONS.minShared}+ shared ranked movies, or {COMPATIBILITY_OPTIONS.minShared}+ ranked movies with genres each.</p>
+          <p>We compare how you ranked the same movies and how similar your genre tastes are.</p>
+          {preliminary && (
+            <p><strong>Preliminary</strong> means some members haven’t ranked many of the same movies yet, so the score may lean more on genre tastes.</p>
           )}
-          {preliminary && <p>Marked preliminary while some pairs share fewer than {COMPATIBILITY_OPTIONS.fullShared} ranked movies.</p>}
-          <p className="mb-compat__pop-note">
-            Updates when anyone ranks or reranks a movie, or when members join or leave. It shows how much your rankings
-            agree, not a promise you&apos;ll all enjoy a movie.
-          </p>
+          {percent === null && c && c.memberCount >= 2 && (
+            <p>There aren’t enough rankings to show a score yet.</p>
+          )}
+          <p className="mb-compat__pop-note">Your score can change as members rank more movies.</p>
         </div>
       )}
     </div>
