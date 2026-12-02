@@ -1,30 +1,25 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import Avatar from '../../components/Avatar.jsx'
-import { imageUrl } from '../../lib/localStore.js'
 import useFocusTrap from '../../lib/useFocusTrap.js'
 import { BLEND_MAX_MEMBERS } from './blends.js'
-import { coverPath } from './blendRecs.js'
 import { COMPATIBILITY_OPTIONS } from './compatibility.js'
 
 // Small pieces shared by the Movie Blend overview and blend pages.
 
 const ART = `${import.meta.env.BASE_URL}blend/`
 
-// ------------------------------------------------------------------ cover
-// The blend's cover: the backdrop of its first recommendation that has one
-// (coverPath). Without one, the kit's film-strip art stands in; it has no text.
-export function BlendCover({ movies, className = '' }) {
-  const path = coverPath(movies)
-  const [failed, setFailed] = useState(null)
-  const src = path && failed !== path ? imageUrl(path, 'w780') : null
+// Both views use the same artwork for a blend, regardless of its recommendations.
+const COVERS = ['moonlit-dragon.png', 'purple-castle.png']
+
+export function BlendCover({ blendId, className = '' }) {
+  let hash = 0
+  for (const char of String(blendId)) {
+    hash = (Math.imul(hash, 31) + char.codePointAt(0)) >>> 0
+  }
+  const file = COVERS[hash % COVERS.length]
   return (
-    <span className={`mb-cover${src ? '' : ' mb-cover--fallback'} ${className}`} aria-hidden="true">
-      {src ? (
-        <img src={src} alt="" decoding="async" onError={() => setFailed(path)} />
-      ) : (
-        <img src={`${ART}invite-film.png`} alt="" decoding="async" />
-      )}
-      <span className="mb-cover__glass" />
+    <span className={`mb-cover ${className}`} aria-hidden="true">
+      <img src={`${ART}${file}`} alt="" decoding="async" />
     </span>
   )
 }

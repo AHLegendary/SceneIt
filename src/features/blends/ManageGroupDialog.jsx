@@ -144,7 +144,7 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
         <div className="dialog__head">
           <h2 id={titleId} className="dialog__title">
             <KitIcon name="manage" size={26} />
-            Manage group
+            Manage Blend
           </h2>
           <button type="button" className="dialog__close" aria-label="Close" onClick={onClose}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
