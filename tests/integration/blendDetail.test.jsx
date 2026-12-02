@@ -1,5 +1,5 @@
 // A single blend's page: header (members, owner, open seats, compatibility),
-// leaving, and the owner-only Manage group dialog.
+// leaving, and the owner-only Manage Blend dialog.
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import MOVIES from '../../src/data/movies.json'
@@ -28,8 +28,8 @@ async function openBlend(as = alice, id = blendId) {
 }
 const header = async () => within((await screen.findByRole('heading', { level: 1 })).closest('header'))
 async function openManage(user) {
-  await user.click(await screen.findByRole('button', { name: 'Manage group' }))
-  return within(screen.getByRole('dialog', { name: 'Manage group' }))
+  await user.click(await screen.findByRole('button', { name: 'Manage Blend' }))
+  return within(screen.getByRole('dialog', { name: 'Manage Blend' }))
 }
 
 describe('header', () => {
@@ -78,23 +78,22 @@ describe('header', () => {
     expect(meter.getAttribute('aria-valuenow')).toBe('100')
     await user.click(screen.getByRole('button', { name: 'How compatibility works' }))
     const note = screen.getByRole('note')
-    expect(note.textContent).toMatch(/70%/)
-    expect(note.textContent).toMatch(/not a promise/)
-    expect(note.textContent).toMatch(/1 member pair/)
+    expect(note.textContent).toMatch(/ranked the same movies/)
+    expect(note.textContent).toMatch(/genre tastes/)
   })
 })
 
 describe('owner controls', () => {
-  it('shows Manage group directly under Leave blend for the owner only', async () => {
+  it('shows Manage Blend directly under Leave blend for the owner only', async () => {
     await openBlend()
     const actions = (await screen.findByRole('button', { name: 'Leave blend' })).parentElement
-    expect([...actions.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Leave blend', 'Manage group'])
+    expect([...actions.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Leave blend', 'Manage Blend'])
   })
 
-  it('hides Manage group from a member who is not the owner', async () => {
+  it('hides Manage Blend from a member who is not the owner', async () => {
     await openBlend(bob)
     await screen.findByRole('button', { name: 'Leave blend' })
-    expect(screen.queryByRole('button', { name: 'Manage group' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Manage Blend' })).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -106,7 +105,7 @@ describe('owner controls', () => {
     expect(members.getByText('Owner')).toBeTruthy()
     expect(members.queryByRole('button', { name: 'Remove Alice_99' })).toBeNull()
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Manage group' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Manage Blend' })).toBeNull()
   })
 
   it('renames the blend, and blank goes back to the members\' names', async () => {
@@ -138,9 +137,9 @@ describe('owner controls', () => {
     await waitFor(() => expect(backend.blends[0].name).toBe('🎬'.repeat(40)))
   })
 
-  it('makes Leave blend and Manage group one column of equal width', async () => {
+  it('groups Leave blend and Manage Blend in the header actions', async () => {
     await openBlend()
-    const actions = (await screen.findByRole('button', { name: 'Manage group' })).parentElement
+    const actions = (await screen.findByRole('button', { name: 'Manage Blend' })).parentElement
     expect(actions.classList.contains('mb-hero__actions')).toBe(true)
   })
 
