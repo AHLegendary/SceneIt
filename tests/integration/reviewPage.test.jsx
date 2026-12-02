@@ -61,6 +61,30 @@ describe('the discussion page', () => {
     expect(commentIn('Alice_99').getByRole('link', { name: 'Alice_99' }).getAttribute('href')).toBe('#/profile')
   })
 
+  it('lets the viewer like the review and jump to the comment composer', async () => {
+    const review = backend.addReview(bob, DUNE.id)
+    backend.setReviewLike(cara.id, review.id, true)
+    const { user } = await openReview(review)
+
+    const like = await screen.findByRole('button', { name: "Like bob's review. 1 like" })
+    await user.click(like)
+    await screen.findByRole('button', { name: "Unlike bob's review. 2 likes" })
+
+    await user.click(await screen.findByRole('button', { name: 'Go to comments. 0 comments' }))
+    expect(document.activeElement).toBe(composer())
+  })
+
+  it('uses the Community count before the review summary migration is applied', async () => {
+    const review = backend.addReview(bob, DUNE.id)
+    backend.setReviewLike(cara.id, review.id, true)
+    backend.addComment(cara, review, { body: 'Agreed.' })
+    backend.failRpc('get_review_like_summary', { code: 'PGRST202', message: 'Function not found' })
+    await openReview(review)
+
+    expect(await screen.findByRole('button', { name: "Like bob's review. 1 like" })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Go to comments. 1 comment' })).toBeTruthy()
+  })
+
   it('says "you" when the review is yours', async () => {
     backend.seedList(alice, [DUNE.id])
     const review = backend.addReview(alice, DUNE.id, { body: 'Mine.' })

@@ -1799,6 +1799,12 @@ class FakeClient {
           return { data: b.openNotification(uid, args.p_id), error: null }
         case 'get_review_feed':
           return { data: b.getReviewFeed(uid, { scope: args.p_scope, sort: args.p_sort, limit: args.p_limit, offset: args.p_offset, query: args.p_query ?? null }), error: null }
+        case 'get_review_like_summary': {
+          const review = b.reviews.find((row) => row.id === args.p_review_id)
+          if (!review || review.hidden_at || !b.reviewVisible(uid, review)) return { data: [], error: null }
+          const likes = b.review_likes.filter((row) => row.review_id === review.id)
+          return { data: [{ liked: likes.some((row) => row.user_id === uid), like_count: likes.length }], error: null }
+        }
         case 'set_review_like':
           return { data: b.setReviewLike(uid, args.p_review_id, args.p_liked), error: null }
         case 'set_comment_like':

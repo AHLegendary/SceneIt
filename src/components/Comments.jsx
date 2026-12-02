@@ -32,11 +32,11 @@ export default function Comments({ comments, viewerId, reviewAuthorId, canWrite,
   const thread = threadComments(comments)
   // Comments a moderator removed show as a placeholder for everyone else; they
   // keep their place in the thread (so replies stay) but don't count.
-  const count = comments.filter((c) => !isPlaceholder(c)).length
+  const count = countVisibleComments(comments)
 
   return (
     <section className="comments" aria-labelledby="comments-title">
-      <h2 className="recs__title" id="comments-title">
+      <h2 className="recs__title" id="comments-title" tabIndex={-1}>
         {count === 0 ? 'Comments' : `Comments (${count})`}
       </h2>
 
@@ -103,6 +103,10 @@ export default function Comments({ comments, viewerId, reviewAuthorId, canWrite,
 // A comment a moderator hid, as the database sends it to people who may not
 // read it: no body, no author.
 const isPlaceholder = (comment) => comment.isHidden && comment.body === null
+
+export function countVisibleComments(comments) {
+  return comments.filter((comment) => !isPlaceholder(comment)).length
+}
 
 function formatDate(iso) {
   const date = new Date(iso)

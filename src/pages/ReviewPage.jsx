@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import Avatar from '../components/Avatar.jsx'
-import Comments from '../components/Comments.jsx'
+import Comments, { countVisibleComments } from '../components/Comments.jsx'
 import Icon from '../components/Icon.jsx'
+import LikeButton from '../components/LikeButton.jsx'
 import ReportControl from '../components/ReportControl.jsx'
 import ReviewCard from '../components/ReviewCard.jsx'
 import { scoreTiers } from '../features/ranking/scores.js'
@@ -19,7 +19,7 @@ import {
 import { userHref } from '../lib/route.js'
 import { useUserTiers } from '../lib/useUserTiers.js'
 import './ProfilePage.css'
-import { setCommentLike } from '../lib/likes.js'
+import { fetchReviewLikeSummary, setCommentLike, setReviewLike } from '../lib/likes.js'
 
 const LOAD_ERROR = "Couldn't load this review. Check your connection and try again."
 const COMMENTS_ERROR = "Couldn't load the comments. Check your connection and try again."
@@ -46,6 +46,7 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
   // { status: 'loading' | 'ready' | 'missing' | 'error', page }
   const [load, setLoad] = useState({ status: 'loading', page: null })
   const [attempt, setAttempt] = useState(0)
+  const [likeSummary, setLikeSummary] = useState(null)
   // { status: 'loading' | 'ready' | 'error', list }
   const [thread, setThread] = useState({ status: 'loading', list: [] })
 
@@ -65,6 +66,12 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
         if (!current) return undefined
         setLoad(page ? { status: 'ready', page } : { status: 'missing', page: null })
         if (!page) return undefined
+        if (!page.review.isHidden) {
+          fetchReviewLikeSummary(reviewId, viewerId, page.movie?.title).then(
+            (likes) => current && setLikeSummary(likes ? { viewerId, likes } : null),
+            () => current && setLikeSummary(null),
+          )
+        }
         // The comments load after the review, and failing to load them
         // doesn't hide it.
         return fetchComments(reviewId).then(
@@ -123,6 +130,7 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
 
   const retry = () => {
     setLoad({ status: 'loading', page: null })
+    setLikeSummary(null)
     setThread({ status: 'loading', list: [] })
     setAttempt((n) => n + 1)
   }
@@ -167,6 +175,8 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
 
   const { review, movie } = load.page
   const mine = viewerId !== null && review.userId === viewerId
+  const likes = likeSummary?.viewerId === viewerId ? likeSummary.likes : null
+  const commentCount = countVisibleComments(thread.list)
   const score = scoreTiers(authorTiers.tiers)?.get(review.movieId) ?? null
   const profileHref = mine ? '#/profile' : author.username ? userHref(author.username) : null
   const fallbackHref = mine ? '#/profile' : author.username ? userHref(author.username) : '#/home'
@@ -203,39 +213,59 @@ export default function ReviewPage({ reviewId, commentId = null, account, onOpen
     }))
   }
 
+  const actions = !review.isHidden && (
+    <div className="discuss__actions">
+      {likes && (
+        <LikeButton
+          key={viewerId ?? 'guest'}
+          likes={likes}
+          label={`${author.username ?? 'this user'}'s review`}
+          onSave={(liked) => setReviewLike(review.id, liked)}
+          onLogin={signedIn ? null : toLogin}
+        />
+      )}
+      {thread.status === 'ready' && (
+        <button type="button" className="discuss__comment" aria-label={`Go to comments. ${commentCount} ${commentCount === 1 ? 'comment' : 'comments'}`} onClick={() => {
+          const heading = document.getElementById('comments-title')
+          const target = heading?.parentElement.querySelector('textarea') ?? heading
+          target?.focus({ preventScroll: true })
+          target?.scrollIntoView({ block: 'center' })
+        }}>
+          <Icon name="comment" size={22} />
+          <span aria-hidden="true">{commentCount}</span>
+        </button>
+      )}
+      {signedIn && !mine && (
+        <div className="discuss__report">
+          <ReportControl what="review" onReport={(reason) => reportContent('review', review.id, reason)} />
+        </div>
+      )}
+    </div>
+  )
+
   return (
     <section className="page discuss">
       {back}
-      <header className="discuss__head">
-        <h1 className="page__title">Review{movie ? ` of ${movie.title}` : ''}</h1>
-        <p className="discuss__by">
-          <Avatar userId={author.id} username={author.username} size={28} />
-          <span>
-            by{' '}
-            {profileHref ? <a className="profile__link" href={profileHref}>{mine ? 'you' : author.username}</a> : 'someone'}
-          </span>
-        </p>
-      </header>
+      <h1 className={movie ? 'sr-only' : 'page__title'}>Review{movie ? ` of ${movie.title}` : ''}</h1>
 
       {movie ? (
         <ReviewCard
           movie={movie}
           score={score}
           review={review}
+          author={profileHref ? { id: author.id, username: mine ? 'you' : author.username, href: profileHref } : null}
+          actions={actions}
           isOwner={mine}
           onOpenMovie={onOpen}
           onSaveReview={saveReview}
           onDeleteReview={removeReview}
         />
       ) : (
-        <p className="uprofile__muted">This movie isn't available any more.</p>
+        <>
+          <p className="uprofile__muted">This movie isn't available any more.</p>
+          {actions}
+        </>
       )}
-      {signedIn && !mine && !review.isHidden && (
-        <div className="discuss__report">
-          <ReportControl what="review" onReport={(reason) => reportContent('review', review.id, reason)} />
-        </div>
-      )}
-
       {thread.status === 'error' ? (
         <div className="profile__alert" role="alert">
           {COMMENTS_ERROR}{' '}
