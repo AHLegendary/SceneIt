@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import './ForYouPage.css'
 import Icon from '../components/Icon.jsx'
 import Poster from '../components/Poster.jsx'
 import {
@@ -82,11 +83,13 @@ export default function ForYouPage({ onOpen, onAdd }) {
   }, [tiers, seeds, seedKey, fetched, friends, friendKey, friendTiers])
 
   return (
-    <section className="page">
+    <div className="for-you-page">
+      <div className="for-you-art" aria-hidden="true" />
+      <section className="page for-you-content">
       <header className="page__head">
         <div>
-          <h1 className="page__title"><Icon name="sparkle" size={30} />For You</h1>
-          <p className="page__sub">Picked from how you've ranked movies so far.</p>
+          <h1 className="page__title for-you-heading"><Icon name="sparkle" size={34} />For You</h1>
+          <p className="page__sub for-you-subtitle">Picked from how you've ranked movies so far.</p>
         </div>
       </header>
 
@@ -127,12 +130,17 @@ export default function ForYouPage({ onOpen, onAdd }) {
         </div>
       ) : (
         recs.rows.map((row) => (
-          <section className="recs" key={row.id} aria-label={row.title}>
-            <h2 className="recs__title">{row.title}</h2>
+          <section
+            className="recs for-you-section"
+            key={row.id}
+            aria-label={row.title}
+            data-kind={row.id === 'top' || row.id === 'friends' ? row.id : 'related'}
+          >
+            <h2 className="recs__title for-you-section-heading">{row.title}</h2>
             <ul className="recs__grid">
               {row.items.map((item) => (
                 <li key={item.movie.id}>
-                  <button type="button" className="rec" onClick={() => onOpen(item.movie.id)}>
+                  <button type="button" className="rec for-you-card" onClick={() => onOpen(item.movie.id)}>
                     <Poster title={item.movie.title} src={posterUrl(item.movie, 'w342')} size="md" />
                     <span className="rec__title">{item.movie.title}</span>
                     <span className="rec__meta">{recLabel(item, row.id)}</span>
@@ -143,6 +151,7 @@ export default function ForYouPage({ onOpen, onAdd }) {
           </section>
         ))
       )}
-    </section>
+      </section>
+    </div>
   )
 }
