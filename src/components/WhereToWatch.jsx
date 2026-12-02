@@ -20,7 +20,9 @@ export default function WhereToWatch({ tmdbId }) {
     let current = true
     getProviders(tmdbId).then(
       (found) => current && setLoaded({ tmdbId, attempt, found }),
-      () => current && setLoaded({ tmdbId, attempt, failed: true }),
+      // 404 / 400: TMDb doesn't know this id, so there's nothing to look up
+      // (like the IMDb / Rotten Tomatoes tiles). Anything else is a failure.
+      (error) => current && setLoaded({ tmdbId, attempt, ...(error?.status === 404 || error?.status === 400 ? { missing: true } : { failed: true }) }),
     )
     return () => {
       current = false
@@ -32,7 +34,7 @@ export default function WhereToWatch({ tmdbId }) {
   const groups = GROUPS.filter(([key]) => info?.[key]?.length)
 
   let body
-  if (!tmdbId) {
+  if (!tmdbId || answer?.missing) {
     body = <p className="watchwhere__state">Not available for this movie.</p>
   } else if (!answer) {
     body = (

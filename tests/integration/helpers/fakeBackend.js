@@ -1334,6 +1334,9 @@ export class FakeBackend {
     if (providers) {
       const id = Number(providers[1])
       if (t.failing.has(id)) return jsonResponse(500, { status_message: 'Boom' })
+      // Like TMDb, an id it doesn't know is a 404.
+      const known = t.providers.has(id) || t.movies.some((m) => m.id === id) || MOVIES.some((m) => m.tmdb_id === id)
+      if (!known) return jsonResponse(404, { status_message: 'The resource you requested could not be found.' })
       return jsonResponse(200, { id, results: t.providers.has(id) ? { US: t.providers.get(id) } : {} })
     }
 

@@ -642,7 +642,9 @@ describe('regression gate: every movie, every entry point', () => {
     await allSettled(dialog)
     expect(stat(dialog, 'IMDb').textContent).toBe('IMDbNot available')
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toBe('Rotten TomatoesNot available')
-    expect(within(dialog).getByRole('region', { name: 'Where to watch' })).toBeTruthy()
+    const section = within(dialog).getByRole('region', { name: 'Where to watch' })
+    expect(await within(section).findByText('Not available for this movie.')).toBeTruthy()
+    expect(within(section).queryByRole('button', { name: 'Try again' })).toBeNull()
   })
 
   it('keeps every tile and Where to watch when TMDb and OMDb are both down', async () => {
