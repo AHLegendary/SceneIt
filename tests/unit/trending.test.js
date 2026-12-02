@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import handler from '../../api/movies/trending.js';
+import handler from '../../api/_lib/movies/trending.js';
 
 function mockRes() {
   const res = { headers: {} };
