@@ -13,7 +13,8 @@
 // means the notification was clicked.
 //
 // Each entry is { id, type, createdAt, seenAt, readAt, actorUsername,
-// reviewId, commentId, reviewAuthorUsername, movieTitle, preview, available }.
+// reviewId, commentId, reviewAuthorUsername, movieTitle, movieId, preview,
+// available }. movieId (a TMDb id) is only set on 'watched_with'.
 // `type` is 'comment', 'reply', 'friend_request', 'blend_invite',
 // 'content_hidden' (a moderator hid your review or comment; actorUsername is
 // null because we don't say which moderator), 'mention' (someone @mentioned
@@ -26,7 +27,7 @@
 // mentions and watched-with tags that were removed or whose post is gone.
 
 import { supabase } from './supabase.js'
-import { reviewCommentHref, reviewHref, userHref } from './route.js'
+import { reviewCommentHref, reviewHref, userHref, userWatchedWithHref } from './route.js'
 import { getState as getAccount, subscribe as subscribeAccount } from './supabaseStore.js'
 
 export const LOAD_ERROR = "Couldn't load your notifications. Check your connection and try again."
@@ -83,6 +84,7 @@ export function rowsToNotifications(rows) {
     commentId: row.comment_id,
     reviewAuthorUsername: row.review_author_username,
     movieTitle: row.movie_title,
+    movieId: row.movie_id ?? null,
     preview: row.preview,
     available: row.available,
   }))
@@ -107,11 +109,12 @@ export function notificationHref(type, row) {
       ? reviewCommentHref(row.reviewAuthorUsername, row.reviewId, row.commentId)
       : reviewHref(row.reviewAuthorUsername, row.reviewId)
   }
-  // Watched with: their review of the movie, or their profile when they
-  // didn't write one.
+  // Watched with: their review of the movie, or, when they didn't write one,
+  // their profile scrolled to that movie in "Watched with friends".
   if (type === 'watched_with') {
     if (!row?.reviewAuthorUsername) return null
-    return row.reviewId ? reviewHref(row.reviewAuthorUsername, row.reviewId) : userHref(row.reviewAuthorUsername)
+    if (row.reviewId) return reviewHref(row.reviewAuthorUsername, row.reviewId)
+    return row.movieId ? userWatchedWithHref(row.reviewAuthorUsername, row.movieId) : userHref(row.reviewAuthorUsername)
   }
   if (row?.reviewAuthorUsername && row.reviewId && row.commentId) {
     return reviewCommentHref(row.reviewAuthorUsername, row.reviewId, row.commentId)
@@ -227,6 +230,7 @@ export async function openNotification(id) {
         reviewAuthorUsername: row.review_author_username,
         reviewId: row.review_id,
         commentId: row.comment_id,
+        movieId: row.movie_id ?? null,
       })
     : null
   // If an available comment has no address to go to, treat it as unavailable

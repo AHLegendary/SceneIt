@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { blendHref, communityHref, parseHash, reviewCommentHref, reviewHref, userHref, userListHref, DEFAULT_PAGE } from '../../src/lib/route.js'
+import { blendHref, communityHref, parseHash, reviewCommentHref, reviewHref, userHref, userListHref, userWatchedWithHref, DEFAULT_PAGE } from '../../src/lib/route.js'
 
 describe('parseHash', () => {
   it('reads a sidebar page', () => {
@@ -134,5 +134,22 @@ describe('comment deep links', () => {
   it('builds links that parse back', () => {
     const href = reviewCommentHref('a_b c', 'id/with slash', 'c/1')
     expect(parseHash(href)).toEqual({ page: 'review', username: 'a_b c', reviewId: 'id/with slash', commentId: 'c/1' })
+  })
+})
+
+describe('watched-with profile links', () => {
+  it('reads a profile picked out at one movie, and userWatchedWithHref builds a link it reads back', () => {
+    expect(userWatchedWithHref('reil_99', 693134)).toBe('#/u/reil_99/watched-with/693134')
+    expect(parseHash(userWatchedWithHref('reil_99', 693134))).toEqual({ page: 'user', username: 'reil_99', watchedWith: 693134 })
+  })
+
+  it('a plain profile has no movie picked out', () => {
+    expect(parseHash('#/u/reil_99').watchedWith).toBeUndefined()
+  })
+
+  it('falls back on malformed movie ids', () => {
+    for (const hash of ['#/u/reil_99/watched-with/', '#/u/reil_99/watched-with/abc', '#/u/reil_99/watched-with/0', '#/u/reil_99/watched-with/12/x', '#/u/%E0%A4%A/watched-with/12']) {
+      expect(parseHash(hash).page).toBe(DEFAULT_PAGE)
+    }
   })
 })

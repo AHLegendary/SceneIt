@@ -162,7 +162,7 @@ function App() {
     <TrailerProvider disabled={Boolean(ranking)}>
     <div className="app">
       <TopNav
-        current={page === 'blend' ? 'blends' : page}
+        current={page === 'blend' ? 'blends' : page === 'review' ? 'community' : page}
         account={account}
         onNavigate={navigate}
         onOpen={openDetails}
@@ -183,7 +183,7 @@ function App() {
         ) : page === 'profile' ? (
           <ProfilePage account={account} onOpen={openDetails} onNavigate={navigate} onRank={startRanking} />
         ) : page === 'user' ? (
-          <UserProfilePage username={route.username} account={account} onOpen={openDetails} />
+          <UserProfilePage username={route.username} account={account} onOpen={openDetails} watchedWith={route.watchedWith ?? null} />
         ) : page === 'review' ? (
           <ReviewPage key={route.reviewId} reviewId={route.reviewId} commentId={route.commentId ?? null} account={account} onOpen={openDetails} />
         ) : page === 'user-list' ? (

@@ -515,7 +515,11 @@ describe('friend tagging notifications', () => {
     const panel = await openPanel(user)
     const tag = row(panel, new RegExp(`bob tagged you as watching ${DUNE.title} with them`))
     await user.click(tag)
-    await waitFor(() => expect(window.location.hash).toBe('#/u/bob'))
+    await waitFor(() => expect(window.location.hash).toBe(`#/u/bob/watched-with/${DUNE.tmdb_id}`))
+    // Their profile, with the movie picked out in "Watched with friends".
+    const picked = await screen.findByRole('group', { name: DUNE.title, current: true })
+    expect(within(picked).getByRole('link', { name: 'you' })).toBeTruthy()
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled()
 
     backend.setWatchedWith(bob.id, DUNE.tmdb_id, [])
     expect(backend.getNotifications(alice.id).filter((n) => n.type === 'watched_with')).toEqual([])

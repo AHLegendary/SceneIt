@@ -1296,7 +1296,7 @@ describe('notifications', () => {
       const id = (await mine(alice))[0].id
       const { data, error } = await asAlice.rpc('open_notification', { p_id: id })
       expect(error).toBeNull()
-      expect(data).toEqual([{ available: true, type: 'comment', review_id: review.id, comment_id: c.id, review_author_username: 'alice' }])
+      expect(data).toEqual([{ available: true, type: 'comment', review_id: review.id, comment_id: c.id, review_author_username: 'alice', movie_id: null }])
       expect((await mine(alice))[0]).toMatchObject({ read_at: expect.any(String), seen_at: expect.any(String) })
     })
 
@@ -2126,5 +2126,73 @@ describe('rate limits (20261121000000_rate_limits.sql)', () => {
     b.advanceTime(DAY + SECOND)
     await post.comment(client, bob)
     expect(b.rate_limit_events).toHaveLength(1)
+  })
+})
+
+describe('watched with on profiles (20261202040000_watched_with_profiles.sql)', () => {
+  const DUNE = 'dune-part-two-2024'
+  const MATRIX = 'the-matrix-1999'
+  const rows = async (client, user) => (await client.rpc('get_watched_with_for_user', { p_user_id: user.id })).data
+  const pairs = (data) => data.map((r) => [r.title, r.friend_username])
+
+  beforeEach(() => {
+    b.addFriendship(alice, bob)
+    b.seedList(alice, [DUNE, MATRIX])
+    b.seedList(bob, [DUNE])
+  })
+
+  it("shows a tag on both people's profiles, with the movie's details", async () => {
+    b.setWatchedWith(alice.id, tmdb(DUNE), [bob.id])
+    const client = await clientFor(bob)
+    expect(pairs(await rows(client, alice))).toEqual([[b.catalog(DUNE).title, 'bob']])
+    expect(pairs(await rows(client, bob))).toEqual([[b.catalog(DUNE).title, 'alice']])
+    expect((await rows(client, bob))[0]).toMatchObject({ movie_id: tmdb(DUNE), friend_id: alice.id, poster_path: expect.anything(), tagged_at: expect.any(String) })
+  })
+
+  it('newest first, and one row when both tagged each other on the same movie', async () => {
+    b.setWatchedWith(alice.id, tmdb(DUNE), [bob.id])
+    b.advanceTime(1000)
+    b.setWatchedWith(bob.id, tmdb(DUNE), [alice.id])
+    b.advanceTime(1000)
+    b.setWatchedWith(alice.id, tmdb(MATRIX), [bob.id])
+    const data = await rows(await clientFor(alice), alice)
+    expect(pairs(data)).toEqual([[b.catalog(MATRIX).title, 'bob'], [b.catalog(DUNE).title, 'bob']])
+  })
+
+  it('leaves out removed tags, unfriended pairs and unranked movies', async () => {
+    b.setWatchedWith(alice.id, tmdb(DUNE), [bob.id])
+    b.setWatchedWith(alice.id, tmdb(MATRIX), [bob.id])
+    b.removeMyWatchedWith(bob.id, alice.id, tmdb(MATRIX))
+    const client = await clientFor(alice)
+    expect(pairs(await rows(client, alice))).toEqual([[b.catalog(DUNE).title, 'bob']])
+    b.friendships = []
+    expect(await rows(client, alice)).toEqual([])
+  })
+
+  it("never shows a private person's movies to someone who can't see them", async () => {
+    b.addFriendship(alice, cara) // cara is private
+    b.setWatchedWith(alice.id, tmdb(DUNE), [cara.id])
+    const stranger = b.addUser({ username: 'zed' })
+    const anon = b.createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false } })
+    expect(await rows(await clientFor(stranger), alice)).toEqual([])
+    expect((await anon.rpc('get_watched_with_for_user', { p_user_id: alice.id })).data).toEqual([])
+    expect(pairs(await rows(await clientFor(cara), alice))).toEqual([[b.catalog(DUNE).title, 'cara']])
+  })
+
+  it('anyone may call it (public profiles can be read logged out)', async () => {
+    b.setWatchedWith(alice.id, tmdb(DUNE), [bob.id])
+    const anon = b.createClient(SUPABASE_URL, PUBLISHABLE_KEY, { auth: { persistSession: false } })
+    expect(pairs((await anon.rpc('get_watched_with_for_user', { p_user_id: alice.id })).data)).toEqual([[b.catalog(DUNE).title, 'bob']])
+  })
+
+  it('watched_with notifications carry the movie id; other kinds carry null', async () => {
+    b.setWatchedWith(alice.id, tmdb(DUNE), [bob.id])
+    const client = await clientFor(bob)
+    const [note] = (await client.rpc('get_notifications')).data
+    expect(note).toMatchObject({ type: 'watched_with', movie_id: tmdb(DUNE), review_id: null })
+    const { data } = await client.rpc('open_notification', { p_id: note.id })
+    expect(data).toEqual([expect.objectContaining({ available: true, movie_id: tmdb(DUNE), review_author_username: 'alice' })])
+    b.removeMyWatchedWith(bob.id, alice.id, tmdb(DUNE))
+    expect((await client.rpc('open_notification', { p_id: note.id })).data).toEqual([expect.objectContaining({ available: false, movie_id: null })])
   })
 })
