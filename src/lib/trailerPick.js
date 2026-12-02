@@ -23,8 +23,9 @@ export function languageOf(locale) {
 // From TMDb's /movie/{id}/videos results, the one trailer to offer, or null:
 //   1. an official Trailer in the viewer's language
 //   2. any other official Trailer
-//   3. a Teaser (official first)
-// Unofficial trailers and clips, featurettes, etc. are never picked. Within a
+//   3. an official Teaser
+// Only official videos: unofficial trailers or teasers, clips, featurettes,
+// etc. are never picked. Within a
 // tier the sharpest, then the newest, wins. Returns only what the app needs.
 export function pickTrailer(results, lang = 'en') {
   const videos = (Array.isArray(results) ? results : []).filter(isEmbeddable)
@@ -32,7 +33,6 @@ export function pickTrailer(results, lang = 'en') {
     (v) => v.type === 'Trailer' && v.official === true && v.iso_639_1 === lang,
     (v) => v.type === 'Trailer' && v.official === true,
     (v) => v.type === 'Teaser' && v.official === true,
-    (v) => v.type === 'Teaser',
   ]
   for (const fits of tiers) {
     const found = videos.filter(fits).sort(byQuality)

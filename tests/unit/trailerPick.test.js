@@ -16,13 +16,17 @@ describe('pickTrailer', () => {
   it('falls back to another official trailer, then a teaser', () => {
     expect(pickTrailer([v({ key: 'germanTrail', iso_639_1: 'de' }), v({ key: 'teaserEngli', type: 'Teaser' })], 'en').key).toBe('germanTrail')
     expect(pickTrailer([v({ key: 'teaserEngli', type: 'Teaser' }), v({ key: 'clipEnglish', type: 'Clip' })], 'en').key).toBe('teaserEngli')
-    expect(pickTrailer([v({ key: 'fanTeaser01', type: 'Teaser', official: false })], 'en').key).toBe('fanTeaser01')
     expect(pickTrailer([v({ key: 'offTeaser01', type: 'Teaser' }), v({ key: 'fanTeaser01', type: 'Teaser', official: false })], 'en').key).toBe('offTeaser01')
+    // An official teaser in another language still beats nothing.
+    expect(pickTrailer([v({ key: 'frTeaser001', type: 'Teaser', iso_639_1: 'fr' })], 'en').key).toBe('frTeaser001')
   })
 
-  it('never picks unofficial trailers, clips or featurettes', () => {
+  it('only picks official videos: never unofficial trailers or teasers, clips or featurettes', () => {
+    expect(pickTrailer([v({ key: 'fanTeaser01', type: 'Teaser', official: false })], 'en')).toBeNull()
     expect(pickTrailer([
       v({ official: false }),
+      v({ type: 'Teaser', official: false }),
+      v({ type: 'Teaser', official: undefined }),
       v({ type: 'Clip' }),
       v({ type: 'Featurette' }),
       v({ type: 'Behind the Scenes' }),
