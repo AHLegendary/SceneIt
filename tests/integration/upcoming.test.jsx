@@ -157,20 +157,32 @@ describe('Leaderboard: Popular Upcoming', () => {
     expect(screen.queryByRole('combobox', { name: 'Genre' })).toBeNull()
     expect(screen.getByText('The most anticipated upcoming movies on SceneIt, ranked by bookmarks.')).toBeTruthy()
     expect(document.querySelector('.cm-pod--1 .cm-pod__score').textContent).toBe('3 bookmarks')
-    // Release dates on the podium too (storyboard panel 7).
-    expect([...document.querySelectorAll('.cm-pod')].map((li) => li.querySelector('.cm-pod__date').textContent)).toEqual(['Dec 11, 2026', 'Dec 31, 2026', 'Jan 10, 2027'])
-    expect(document.querySelector('.cm-row .cm-row__meta').textContent).toContain('Releases Dec 6, 2026')
+    expect(document.querySelector('.cm-pod__date')).toBeNull()
+    expect(document.querySelector('.cm-row').textContent).not.toContain('Dec 6, 2026')
     // The bookmark is a sibling of the row's button.
     const row = document.querySelector('.cm-row')
     expect(row.querySelector('.cm-row__btn .up-bm__btn')).toBeNull()
     expect(row.querySelector('.up-bm__btn')).toBeTruthy()
   })
 
+  it('shows only the three bookmarked movies when other releases are available', async () => {
+    seedTmdbUpcoming()
+    seedSaved([
+      { id: 960101, title: 'First Pick', date: day(10), by: [alice, bob, cara] },
+      { id: 960102, title: 'Second Pick', date: day(11), by: [alice, bob] },
+      { id: 960103, title: 'Third Pick', date: day(12), by: [bob] },
+    ])
+    await openBoard()
+
+    await waitFor(() => expect(boardTitles()).toEqual(['First Pick', 'Second Pick', 'Third Pick']))
+    expect(screen.queryByText(/^Showing /)).toBeNull()
+  })
+
   it('shows the top 10, then 10 more at a time, up to 50', async () => {
     seedSaved(Array.from({ length: 60 }, (_, i) => ({ id: 961000 + i, title: `Bulk ${String(i).padStart(2, '0')}`, date: day(10 + i), by: [bob] })))
     const { user } = await openBoard()
     await waitFor(() => expect(boardTitles()).toHaveLength(10))
-    expect(screen.getByText('Showing 1–10 of 50')).toBeTruthy()
+    expect(screen.queryByText(/^Showing /)).toBeNull()
     for (const n of [20, 30, 40, 50]) {
       await user.click(screen.getByRole('button', { name: 'Show more' }))
       await waitFor(() => expect(boardTitles()).toHaveLength(n))
@@ -186,7 +198,7 @@ describe('Leaderboard: Popular Upcoming', () => {
     await user.click(within(screen.getByRole('radiogroup', { name: 'Sort by' })).getByRole('radio', { name: 'Most Watched' }))
     await user.click(within(screen.getByRole('radiogroup', { name: 'Sort by' })).getByRole('radio', { name: 'Popular Upcoming' }))
     await waitFor(() => expect(boardTitles()).toEqual(['Lonely Pick']))
-    expect(document.querySelectorAll('.cm-row')).toHaveLength(0)
+    expect(document.querySelectorAll('.cm-row')).toHaveLength(1)
   })
 
   it('shows a retry when the board fails to load', async () => {
