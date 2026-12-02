@@ -58,7 +58,9 @@ export default function ReviewEditor({
         aria-describedby={error ? errorId : undefined}
         {...autocomplete.inputProps}
       />
-      {autocomplete.popup && <SuggestionList {...autocomplete.popup} />}
+      {autocomplete.popup
+        ? <SuggestionList {...autocomplete.popup} />
+        : mentions && <ul id={autocomplete.listId} role="listbox" aria-label="Friends to tag" hidden />}
       {mentions && <span className="sr-only" role="status" aria-live="polite">{autocomplete.announcement}</span>}
       <div className="reviewbox__foot">
         {onSpoilerChange ? (

@@ -38,7 +38,10 @@ export function SuggestionList({ id, items, active, status, query, onPick, onHov
   return (
     <div className="mention-pop" style={style} onMouseDown={(e) => e.preventDefault()}>
       {note ? (
-        <p className="mention-pop__note" role="status">{note}</p>
+        <>
+          <p className="mention-pop__note" role="status">{note}</p>
+          <ul id={id} role="listbox" aria-label={label} hidden />
+        </>
       ) : (
         <ul id={id} className="mention-pop__list" role="listbox" aria-label={label}>
           {items.map((friend, i) => (

@@ -95,9 +95,22 @@ export function useMentionAutocomplete({ enabled, value, onChange, inputRef }) {
     const box = element.parentElement?.getBoundingClientRect()
     const width = box?.width ?? 0
     const popupWidth = Math.min(300, width || 300)
-    const top = element.offsetTop + coords.top - element.scrollTop + coords.height + 6
+    // Hang the list just under the caret's line (like the storyboard), so the
+    // line being typed stays visible. If there isn't room below it on screen
+    // (a phone with the keyboard up), open it above the line instead, and
+    // never taller than the room there is.
+    const lineTop = element.offsetTop + coords.top - element.scrollTop
+    const lineBottom = lineTop + coords.height
     const left = Math.max(0, Math.min(element.offsetLeft + coords.left, (width || popupWidth) - popupWidth))
-    setPosition({ top, left, width: popupWidth })
+    const viewport = window.visualViewport?.height ?? window.innerHeight
+    const boxTop = box?.top ?? 0
+    const below = viewport - (boxTop + lineBottom) - 12
+    const above = boxTop + lineTop - 12
+    const flip = below < 160 && above > below
+    const maxHeight = Math.max(120, Math.min(294, flip ? above : below))
+    setPosition(flip
+      ? { bottom: (element.parentElement?.offsetHeight ?? 0) - lineTop + 2, left, width: popupWidth, maxHeight }
+      : { top: lineBottom + 2, left, width: popupWidth, maxHeight })
   }
 
   function pick(friend) {
@@ -135,8 +148,11 @@ export function useMentionAutocomplete({ enabled, value, onChange, inputRef }) {
     }
   }
 
+  // ARIA 1.2 combobox on the textarea: it owns the listbox (always in the
+  // page, hidden while closed) and says whether it's open.
   const inputProps = enabled
     ? {
+        role: 'combobox',
         onKeyDown,
         onKeyUp: (e) => {
           if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) sync(e.currentTarget)
@@ -144,7 +160,9 @@ export function useMentionAutocomplete({ enabled, value, onChange, inputRef }) {
         onClick: (e) => sync(e.currentTarget),
         onBlur: () => setToken(null),
         'aria-autocomplete': 'list',
-        'aria-controls': shown && items.length ? listId : undefined,
+        'aria-haspopup': 'listbox',
+        'aria-expanded': shown && items.length > 0,
+        'aria-controls': listId,
         'aria-activedescendant': shown && items.length ? `${listId}-${highlighted}` : undefined,
       }
     : {}
@@ -160,12 +178,20 @@ export function useMentionAutocomplete({ enabled, value, onChange, inputRef }) {
         hasFriends: friends.length > 0,
         onPick: pick,
         onHover: setActive,
-        style: position ? { top: position.top, left: position.left, width: position.width } : undefined,
+        style: position
+          ? {
+              top: position.top ?? 'auto',
+              bottom: position.bottom ?? 'auto',
+              left: position.left,
+              width: position.width,
+              '--pop-max': `${position.maxHeight}px`,
+            }
+          : undefined,
       }
     : null
   const announcement = shown && items.length
     ? `${items.length} ${items.length === 1 ? 'friend' : 'friends'} found. Use the up and down arrows to choose, Enter to tag.`
     : ''
 
-  return { inputProps, popup, announcement, sync, open: shown }
+  return { inputProps, popup, announcement, sync, open: shown, listId }
 }

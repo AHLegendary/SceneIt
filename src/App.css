@@ -201,6 +201,14 @@
 .notif__row strong { color: var(--ink); font-weight: 700; }
 .notif__time { color: var(--ink-3); white-space: nowrap; }
 .notif__preview { color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Friend tagging: "Remove tag" on mention / watched-with rows, and its Undo */
+.notif__item--tag { position: relative; }
+.notif__item--tag .notif__row { padding-bottom: 30px; }
+.notif__item--tag > .notif__untag { position: absolute; right: 12px; bottom: 8px; }
+.notif__untag { font-size: 12.5px; font-weight: 700; color: var(--ink-2); padding: 2px 6px; border-radius: 6px; }
+.notif__untag:hover, .notif__untag:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.notif__row--untagged { align-items: center; color: var(--ink-2); font-size: 14px; }
+.notif__row--untagged .notif__untag { margin-left: auto; }
 .notif__gone { width: min(380px, 100%); text-align: center; }
 .notif__gonetext { font-size: 17px; font-weight: 700; }
 
@@ -1431,7 +1439,7 @@
   backdrop-filter: blur(10px);
   animation: fade var(--fast) var(--ease);
 }
-.mention-pop__list { display: flex; flex-direction: column; gap: 2px; max-height: 280px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.mention-pop__list { display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--pop-max, 294px) - 14px); overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 .mention-pop__item {
   display: flex;
   align-items: center;
@@ -2372,3 +2380,5 @@ a.comment__name:hover { color: var(--accent); }
     100% { -webkit-mask-position: 0 100%; mask-position: 0 100%; transform: translateY(-10px) scale(0.98); }
   }
 }
+/* A soft ring on suggestion avatars, like the storyboard (friend tagging) */
+.mention-pop__item .avatar { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35); }

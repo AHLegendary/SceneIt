@@ -123,9 +123,12 @@ export default function WatchedWithField({ value, onChange, disabled = false, er
           autoCapitalize="none"
           spellCheck={false}
           disabled={disabled || full}
+          role="combobox"
           aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-expanded={shown && items.length > 0}
           aria-describedby={hintId}
-          aria-controls={shown && items.length ? listId : undefined}
+          aria-controls={listId}
           aria-activedescendant={shown && items.length ? `${listId}-${highlighted}` : undefined}
           onChange={(e) => {
             setText(e.target.value)
@@ -138,6 +141,7 @@ export default function WatchedWithField({ value, onChange, disabled = false, er
         />
       </div>
       <p className="sr-only" id={hintId}>Separate from your review. Only the friends you pick are tagged, and they get a notification.</p>
+      {!shown && <ul id={listId} role="listbox" aria-label="Friends you watched it with" hidden />}
       {shown && (
         <SuggestionList
           id={listId}
