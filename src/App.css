@@ -1995,25 +1995,39 @@ a.comment__name:hover { color: var(--accent); }
 .glass__title { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; }
 .glass__facts { margin-top: 6px; font-size: 14px; color: var(--ink-2); }
 .glass__tagline { margin-top: 6px; font-size: 14px; font-style: italic; color: var(--ink-3); }
-.glass__stats { display: flex; flex-wrap: nowrap; gap: 10px; }
+/* Four tiles sharing three rows (label, value, note) through subgrid, so the
+   labels and values line up across tiles whatever each one holds. */
+.glass__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto auto auto; gap: 10px; }
 .gstat {
-  display: flex;
-  flex: 1 1 0;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 3px;
   min-width: 0;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 3px;
   padding: 10px 14px;
   border-radius: 14px;
   background: rgb(255 255 255 / 0.07);
   border: 1px solid rgb(255 255 255 / 0.12);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
 }
-.gstat__label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.25; }
+.gstat__label { align-self: end; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); line-height: 1.25; }
 .gstat__value { font-size: 19px; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); white-space: nowrap; }
 .gstat__value small { font-size: 12px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
 .gstat__value--muted { color: var(--ink-3); font-size: 14px; }
 .gstat--outside .gstat__value { color: var(--ink); }
+.gstat__note { grid-row: 3; font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gstat .gstat__value--failed { color: #f5b97a; }
+.gstat__skeleton {
+  display: block;
+  width: 70%;
+  height: 19px;
+  margin: 3px 0 2px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.06) 0%, rgb(255 255 255 / 0.16) 50%, rgb(255 255 255 / 0.06) 100%) 0 0 / 200% 100%;
+  animation: gstat-shimmer 1.3s linear infinite;
+}
+@keyframes gstat-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .gstat__skeleton { animation: none; } }
 .glass__scroll { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding-right: 4px; scrollbar-width: thin; }
 .glass__overview { font-size: 15px; line-height: 1.6; color: var(--ink-2); }
 .glass__overview--loading { color: var(--ink-3); font-style: italic; }
@@ -2053,8 +2067,7 @@ a.comment__name:hover { color: var(--accent); }
   .glass__poster .poster { width: 150px; height: 225px; }
   .glass__title { font-size: 24px; }
   .glass__scroll { overflow: visible; }
-  .glass__stats { flex-wrap: wrap; }
-  .gstat { flex: 1 1 40%; }
+  .glass__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, auto auto auto); }
 }
 
 /* ------------------------------------------------------------------ header search dropdown */
@@ -2265,6 +2278,21 @@ a.comment__name:hover { color: var(--accent); }
 .watchwhere__logos img { display: block; width: 36px; height: 36px; }
 .watchwhere__logos a > span { display: block; padding: 6px 10px; font-size: 13px; background: rgb(255 255 255 / 0.08); border-radius: 8px; }
 .watchwhere__credit { margin: 0; font-size: 11.5px; color: var(--ink-3); }
+.watchwhere__state { margin: 0; font-size: 13.5px; color: var(--ink-2); display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.watchwhere__state--loading { color: var(--ink-3); font-style: italic; }
+.watchwhere__state--failed { color: #f5b97a; }
+.watchwhere__retry {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: rgb(255 255 255 / 0.06);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-style: normal;
+}
+.watchwhere__retry:hover { border-color: var(--accent); color: var(--accent); }
+.watchwhere__retry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* ------------------------------------------------------------------ phones */
 @media (max-width: 760px) {

@@ -10,6 +10,7 @@ import { formatRuntime, formatVotes } from '../lib/movieDetails.js'
 import { formatReleaseDate, isUpcoming } from '../lib/releaseDates.js'
 import { getMovie as fetchMovie, getRatings } from '../lib/movies.js'
 import { useMyTiers } from '../lib/useMyList.js'
+import { useTrailerLookup, useTrailerPlayer } from '../lib/useTrailer.js'
 import { useMyWatchlist } from '../lib/useWatchlist.js'
 import { addToWatchlist, removeFromWatchlist } from '../lib/watchlist.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
@@ -34,6 +35,10 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
   // shared, so it's filled in place and this just triggers a re-render).
   const [, setFilled] = useState(0)
   const [detailsFailed, setDetailsFailed] = useState(false)
+  // Watch trailer: looked up as soon as the panel opens (one cached request).
+  const player = useTrailerPlayer()
+  const trailerLookup = useTrailerLookup(player.enabled ? movie.tmdb_id ?? null : null, true)
+  const trailerNoteId = useId()
 
   const tierIndex = tiers.findIndex((tier) => tier.some((m) => m.id === movie.id))
   const ranked = tierIndex !== -1
@@ -41,19 +46,34 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
   const myRank = ranked ? tierRanks(tiers)[tierIndex] : null
   const myScore = ranked ? scoreTiers(tiers)?.get(movie.id) ?? null : null
   const tied = ranked && tiers[tierIndex].length > 1
-  // { id, weekly, monthly } once loaded. If it fails, the line just stays hidden:
-  // it's extra info, and the rest of the panel works without it.
+  // { id, weekly, monthly } once loaded, { id, failed: true } if the leaderboard
+  // couldn't be read. Anything else (another movie's answer) means still loading.
   const [communityFor, setCommunityFor] = useState(null)
-  const community = communityFor?.id === movie.id ? communityFor : { weekly: null, monthly: null }
+  const communityLoaded = communityFor?.id === movie.id ? communityFor : null
+  const community = communityLoaded && !communityLoaded.failed ? communityLoaded : { weekly: null, monthly: null }
   const runtime = formatRuntime(movie.runtime)
   // Outside scores always come from the live lookup (/api/movies/ratings), for catalog
   // movies too, and are kept in live_ratings. (The catalog's own `ratings` are only used
-  // to sort by popularity, never shown.) Once the server answers, even with "none", each
-  // score shows its value or "Not available"; before that, or if it failed, nothing shows.
+  // to sort by popularity, never shown.) The IMDb and Rotten Tomatoes tiles are always
+  // there: a skeleton while loading, the score or "Not available" once the server
+  // answers (even with "none"), and a separate failure state if the lookup failed.
   const scoresKnown = 'live_ratings' in movie
   const live = movie.live_ratings ?? null
   const imdb = live?.imdb ?? null
   const rt = live?.rt ?? null
+  // { id, status } when the ratings request failed for this movie (status 503 =
+  // the daily OMDb budget is used up). Not remembered: reopening tries again.
+  const [ratingsFail, setRatingsFail] = useState(null)
+  const ratingsFailed = !scoresKnown && ratingsFail?.id === movie.id ? ratingsFail : null
+  // 'ready' | 'loading' | 'failed' | 'busy' (temporarily unavailable) | 'none' (no TMDb id,
+  // or TMDb doesn't know the id: there is nothing to score)
+  const scoresState = scoresKnown
+    ? 'ready'
+    : !movie.tmdb_id
+      ? 'none'
+      : ratingsFailed
+        ? ratingsFailed.status === 503 ? 'busy' : ratingsFailed.status === 404 ? 'none' : 'failed'
+        : 'loading'
   const facts = [movie.year, runtime, movie.genres?.slice(0, 3).join(', ')].filter(Boolean)
   const needsDetails = !isCatalogMovie(movie) && !('runtime' in movie) && movie.tmdb_id
   const loadingDetails = needsDetails && !detailsFailed
@@ -82,7 +102,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
     }
   }, [movie, needsDetails])
 
-  // Quiet on failure: the scores just stay hidden, and the panel works without them.
+  // On failure the tiles say so (no alert): the rest of the panel works without them.
   useEffect(() => {
     if (!needsRatings) return undefined
     let current = true
@@ -94,7 +114,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
         if (imdbId && !movie.imdb_id) movie.imdb_id = imdbId
         setFilled((n) => n + 1)
       },
-      () => {},
+      (error) => current && setRatingsFail({ id: movie.id, status: error?.status ?? null }),
     )
     return () => {
       current = false
@@ -105,7 +125,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
     let current = true
     fetchCommunityStats(movie.id).then(
       (stats) => current && setCommunityFor({ id: movie.id, ...stats }),
-      () => {},
+      () => current && setCommunityFor({ id: movie.id, failed: true }),
     )
     return () => {
       current = false
@@ -169,62 +189,55 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
             )}
           </header>
 
-          {/* Signed out: only the outside scores (IMDb, Rotten Tomatoes). Your
-              rank and the community rank need an account. */}
+          {/* Always the same four tiles, for every movie and every entry point
+              (the details regression gate): each says what it knows, "Not
+              ranked" / "Not available" when there's nothing, a skeleton while
+              loading and "Couldn't load" when a lookup failed. Never hidden. */}
           <div className="glass__stats">
-            {signedIn && (
-              <div className="gstat">
-                <span className="gstat__label">Your rank</span>
-                {ranked ? (
+            <StatTile label="Your rank">
+              {!signedIn ? (
+                <span className="gstat__value gstat__value--muted">Log in to rank</span>
+              ) : ranked ? (
+                <>
                   <span className="gstat__value">
                     #{myRank}
                     <small> of {count}{tied ? ' · tied' : ''}</small>
                   </span>
-                ) : (
-                  <span className="gstat__value gstat__value--muted">Not ranked</span>
-                )}
-              </div>
-            )}
-            {ranked && (
-              <div className="gstat">
-                <span className="gstat__label">Your score</span>
-                <span className={`gstat__value${myScore === null ? ' gstat__value--muted' : ''}`}>
-                  {myScore === null ? 'At 10 movies' : myScore.toFixed(1)}
-                </span>
-              </div>
-            )}
-            {signedIn && best && (
-              <div className="gstat">
-                <span className="gstat__label">Community</span>
+                  <span className="gstat__note">
+                    {myScore === null ? 'Your score at 10 movies' : `Your score ${myScore.toFixed(1)}`}
+                  </span>
+                </>
+              ) : (
+                <span className="gstat__value gstat__value--muted">Not ranked</span>
+              )}
+            </StatTile>
+            <StatTile label="Community" state={!communityLoaded ? 'loading' : communityLoaded.failed ? 'failed' : null}>
+              {best ? (
                 <span className="gstat__value">
                   {best.score.toFixed(1)}
                   <small> #{best.rank} {community.weekly ? 'this week' : 'this month'}</small>
                 </span>
-              </div>
-            )}
-            {scoresKnown && (
-              <div className="gstat gstat--outside">
-                <span className="gstat__label">IMDb</span>
-                {imdb !== null ? (
-                  <span className="gstat__value">
-                    {imdb.toFixed(1)}
-                    <small>/10{live.imdb_votes ? ` · ${formatVotes(live.imdb_votes)}` : ''}</small>
-                  </span>
-                ) : (
-                  <span className="gstat__value gstat__value--muted">Not available</span>
-                )}
-              </div>
-            )}
-            {scoresKnown && (
-              <div className="gstat gstat--outside">
-                <span className="gstat__label">Rotten Tomatoes</span>
-                {rt !== null ? (
-                  <span className="gstat__value">{rt}%<small> critics</small></span>
-                ) : (
-                  <span className="gstat__value gstat__value--muted">Not available</span>
-                )}
-              </div>
-            )}
+              ) : (
+                <span className="gstat__value gstat__value--muted">Not ranked yet</span>
+              )}
+            </StatTile>
+            <StatTile label="IMDb" outside state={scoresState}>
+              {imdb !== null ? (
+                <span className="gstat__value">
+                  {imdb.toFixed(1)}
+                  <small>/10{live.imdb_votes ? ` · ${formatVotes(live.imdb_votes)}` : ''}</small>
+                </span>
+              ) : (
+                <span className="gstat__value gstat__value--muted">Not available</span>
+              )}
+            </StatTile>
+            <StatTile label="Rotten Tomatoes" outside state={scoresState}>
+              {rt !== null ? (
+                <span className="gstat__value">{rt}%<small> critics</small></span>
+              ) : (
+                <span className="gstat__value gstat__value--muted">Not available</span>
+              )}
+            </StatTile>
           </div>
 
           <div className="glass__scroll">
@@ -251,7 +264,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
               </dl>
             )}
 
-            {movie.tmdb_id && <WhereToWatch tmdbId={movie.tmdb_id} />}
+            <WhereToWatch tmdbId={movie.tmdb_id ?? null} />
           </div>
 
           {watchError && <p className="glass__error" role="alert">{watchError}</p>}
@@ -288,6 +301,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
                 {signedIn ? 'Rank it' : 'Log in to rank'}
               </button>
             )}
+            <TrailerAction movie={movie} lookup={trailerLookup} player={player} noteId={trailerNoteId} />
             {signedIn && !ranked && movie.tmdb_id && (
               <button type="button" className="btn btn--light" onClick={toggleWatchlist} disabled={watchBusy} aria-pressed={onWatchlist}>
                 <Icon name={onWatchlist ? 'check' : 'bookmark'} size={16} />
@@ -306,5 +320,61 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
         </div>
       </article>
     </div>
+  )
+}
+
+// One labeled stat box. `state` overrides the children: 'loading' shows a
+// skeleton bar, 'failed' / 'busy' say the lookup didn't work (different from
+// "Not available", which means the source has no score), 'none' means there's
+// nothing to look the movie up by.
+function StatTile({ label, outside = false, state = null, children }) {
+  const failed = state === 'failed' || state === 'busy'
+  return (
+    <div className={`gstat${outside ? ' gstat--outside' : ''}${failed ? ' gstat--failed' : ''}`} aria-busy={state === 'loading' || undefined}>
+      <span className="gstat__label">{label}</span>
+      {state === 'loading' ? (
+        <span className="gstat__skeleton" role="status" aria-label={`Loading ${label}`} />
+      ) : state === 'failed' ? (
+        <span className="gstat__value gstat__value--muted gstat__value--failed">{"Couldn't load"}</span>
+      ) : state === 'busy' ? (
+        <span className="gstat__value gstat__value--muted gstat__value--failed">Unavailable now</span>
+      ) : state === 'none' ? (
+        <span className="gstat__value gstat__value--muted">Not available</span>
+      ) : (
+        children
+      )}
+    </div>
+  )
+}
+
+// "Watch trailer": opens the trailer player over the panel when the movie has
+// an official trailer we can embed. Otherwise the button is disabled and a
+// short note says why (still checking, none, or the check failed).
+function TrailerAction({ movie, lookup, player, noteId }) {
+  const ready = player.enabled && lookup.status === 'ready'
+  const note = !player.enabled || !movie.tmdb_id
+    ? 'No trailer available'
+    : lookup.status === 'none'
+      ? 'No official trailer available'
+      : lookup.status === 'failed'
+        ? "Couldn't check for a trailer"
+        : lookup.status === 'ready'
+          ? null
+          : 'Checking for a trailer…'
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn--light"
+        disabled={!ready}
+        aria-describedby={note ? noteId : undefined}
+        aria-busy={lookup.status === 'loading' || undefined}
+        onClick={(e) => player.open({ movie, trailer: lookup.trailer, returnFocus: e.currentTarget })}
+      >
+        <Icon name="play" size={16} />
+        Watch trailer
+      </button>
+      {note && <span id={noteId} className="glass__trailer-note">{note}</span>}
+    </>
   )
 }
