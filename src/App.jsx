@@ -161,7 +161,7 @@ function App() {
   return (
     // One trailer player for the whole app; nothing plays during a head-to-head comparison.
     <TrailerProvider disabled={Boolean(ranking)}>
-    <div className="app">
+    <div className={loginPage ? "app app--auth" : "app"}>
       <TopNav
         current={page === 'blend' ? 'blends' : page === 'review' ? 'community' : page}
         account={account}

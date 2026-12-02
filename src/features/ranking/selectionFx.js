@@ -15,7 +15,7 @@
 //   never scales the card.
 
 // Real-time length of the selection effect (the art is authored as 3 s).
-export const PLAY_MS = 1000
+export const PLAY_MS = 750
 
 const ROOT = '/sceneit-art/fx/'
 const cache = new Map()
@@ -160,7 +160,7 @@ export function playSelectionFx({ assets, winnerWrapper, loserWrapper, loserCard
 
   function tick(time) {
     if (settled) return
-    // The supplied 3 s / 72 frame sequence is played back in PLAY_MS (1 s):
+    // The supplied 3 s / 72 frame sequence is played back in PLAY_MS (0.75 s):
     // same frames in the same order, just faster.
     const elapsed = (time - start) * (m.durationMs / PLAY_MS)
     const t = elapsed / 1000

@@ -34,7 +34,7 @@ import {
 } from './scores.js'
 
 // A tie has no winner or loser: a short symmetric glow, then the answer.
-const TIE_MS = 600
+const TIE_MS = 750
 const ART = '/sceneit-art'
 const FEEL_ICONS = { loved: 'sentiment-heart', okay: 'sentiment-star', meh: 'sentiment-sad' }
 
@@ -106,7 +106,7 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   }
 
   // A pick locks input, works out the answer once (existing binary insertion),
-  // then plays the supplied 3 s effect while the current pair stays on
+  // then plays the selection effect while the current pair stays on
   // screen: the winner keeps the repo's enlargement with the cyan glow and
   // ticks, the loser burns away. Only then is the answer applied, so the next
   // pair (or the save, after the last comparison) replaces this one in a
@@ -121,7 +121,6 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
   const head = useRef(null)
   const slots = { [NEW]: useRef(null), [OPPONENT]: useRef(null) }
   const cards = { [NEW]: useRef(null), [OPPONENT]: useRef(null) }
-
   useEffect(() => {
     alive.current = true
     reduced.current = prefersReducedMotion()
@@ -319,6 +318,10 @@ export default function CompareView({ movie, rerank = false, onClose, onRankAnot
     body = (
       <>
         <header className="compare__head" ref={head}>
+          <img className="compare__brand" src="/logo.png" alt="SceneIt" />
+          <p className="compare__round" aria-hidden="true">
+            Ranking <strong>{state.comparisons + 1} / {maxComparisons(state.tiers.length)}</strong>
+          </p>
           <h2 className="compare__title" id={titleId}>
             <img className="cine-icon cine-icon--trophy" src={`${ART}/icons/comparison-trophy.png`} alt="" aria-hidden="true" />
             Which did you like more?

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import Icon from '../components/Icon.jsx'
+import Logo from '../components/Logo.jsx'
 import Poster from '../components/Poster.jsx'
 import { getMovie, posterUrl } from '../lib/localStore.js'
 import { supabase } from '../lib/supabase.js'
@@ -34,6 +36,7 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
     setFormError('')
     setNotice('')
     setPassword('')
+    setShowPassword(false)
   }
 
   async function logIn() {
@@ -137,8 +140,9 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
   }
 
   return (
-    <section className="page">
+    <section className="page login-page">
       <div className="login">
+        <div className="login-brand"><Logo size={44} /></div>
         <section className="login-hero" aria-hidden="true">
           <div className="versus">
             <div className="versus-side versus-a">
@@ -154,13 +158,19 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
         </section>
 
         <section className="login-panel">
-          <h1 className="login-title">
-            {isSignUp ? 'Create your SceneIt account' : 'Log in to SceneIt'}
+          <Icon name="clapper" className="login-panel__mark" size={76} />
+          <h1 className="login-title" aria-label={isSignUp ? undefined : 'Log in to SceneIt'}>
+            {isSignUp ? 'Create your SceneIt account' : (
+              <>
+                <span className="login-title__desktop">Log in to SceneIt</span>
+                <span className="login-title__mobile">Welcome back to SceneIt</span>
+              </>
+            )}
           </h1>
           <p className="login-subtitle">
             {isSignUp
               ? 'Save your rankings and get recommendations on any device.'
-              : 'Pick up your rankings where you left off.'}
+              : 'Log in to sync your rankings, watchlist, and friends.'}
           </p>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
@@ -200,11 +210,13 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
             )}
 
             {isSignUp ? (
-              <div className="field">
+              <div className="field login-field">
                 <label htmlFor="auth-email">Email</label>
+                <Icon name="mail" className="login-field__icon" />
                 <input
                   id="auth-email"
                   type="email"
+                  placeholder="Email address"
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -219,10 +231,12 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
                 )}
               </div>
             ) : (
-              <div className="field">
+              <div className="field login-field">
                 <label htmlFor="auth-identifier">Email or username</label>
+                <Icon name="mail" className="login-field__icon" />
                 <input
                   id="auth-identifier"
+                  placeholder="Email or username"
                   type="text"
                   autoComplete="username"
                   autoCapitalize="none"
@@ -241,11 +255,13 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
               </div>
             )}
 
-            <div className="field">
+            <div className="field login-field">
               <label htmlFor="auth-password">Password</label>
               <div className="password-wrap">
+                <Icon name="lock" className="login-field__icon" />
                 <input
                   id="auth-password"
+                  placeholder="Password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   value={password}
@@ -260,7 +276,8 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
                   onClick={() => setShowPassword((v) => !v)}
                   aria-pressed={showPassword}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  <Icon name={showPassword ? 'eye' : 'eyeOff'} className="password-toggle__icon" />
+                  <span className="password-toggle__label">{showPassword ? 'Hide' : 'Show'}</span>
                 </button>
               </div>
               {fieldErrors.password && (
@@ -274,18 +291,24 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
               {submitting
                 ? isSignUp ? 'Creating account…' : 'Logging in…'
                 : isSignUp ? 'Create account' : 'Log in'}
+              {!isSignUp && <Icon name="arrow" size={20} className="login-submit__icon" />}
             </button>
           </form>
 
           <p className="login-switch">
-            {isSignUp ? 'Already have an account? ' : 'New to SceneIt? '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
-            >
-              {isSignUp ? 'Log in' : 'Create an account'}
-            </button>
+            <Icon name="people" className="login-switch__icon" size={26} />
+            <span>
+              <span className="login-switch__prompt">{isSignUp ? 'Already have an account? ' : 'New to SceneIt? '}</span>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
+                disabled={submitting}
+              >
+                {isSignUp ? 'Log in' : 'Create an account'}
+              </button>
+            </span>
+            <Icon name="chevron" className="login-switch__chevron" size={18} />
           </p>
         </section>
       </div>
