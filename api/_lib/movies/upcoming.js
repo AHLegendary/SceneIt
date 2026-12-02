@@ -1,6 +1,6 @@
-import { getAdminClient } from '../_lib/supabaseAdmin.js';
-import { tmdbFetch, toMovie } from '../_lib/tmdb.js';
-import { isUpcoming, todayUtc } from '../../src/lib/releaseDates.js';
+import { getAdminClient } from '../supabaseAdmin.js';
+import { tmdbFetch, toMovie } from '../tmdb.js';
+import { isUpcoming, todayUtc } from '../../../src/lib/releaseDates.js';
 
 // GET /api/movies/upcoming   movies that haven't come out yet, from TMDb
 //

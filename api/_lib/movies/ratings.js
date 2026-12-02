@@ -1,7 +1,7 @@
-import { pickRatings } from '../../src/lib/movieDetails.js';
-import { omdbFetch } from '../_lib/omdb.js';
-import { getAdminClient } from '../_lib/supabaseAdmin.js';
-import { tmdbFetch } from '../_lib/tmdb.js';
+import { pickRatings } from '../../../src/lib/movieDetails.js';
+import { omdbFetch } from '../omdb.js';
+import { getAdminClient } from '../supabaseAdmin.js';
+import { tmdbFetch } from '../tmdb.js';
 
 // GET /api/movies/ratings?id=27205
 //

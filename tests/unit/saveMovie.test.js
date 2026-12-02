@@ -31,7 +31,7 @@ vi.mock('../../api/_lib/supabaseAdmin.js', () => ({
   }),
 }));
 
-const { default: handler } = await import('../../api/movies/[id].js');
+const { default: handler } = await import('../../api/_lib/movies/detail.js');
 
 function mockRes() {
   const res = {};

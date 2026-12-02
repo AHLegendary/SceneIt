@@ -1,7 +1,7 @@
-import { getAdminClient, getUserFromRequest } from '../_lib/supabaseAdmin.js';
-import { tmdbFetch, toMovie } from '../_lib/tmdb.js';
-import { pickDetails } from '../../src/lib/movieDetails.js';
-import { isUpcoming } from '../../src/lib/releaseDates.js';
+import { getAdminClient, getUserFromRequest } from '../supabaseAdmin.js';
+import { tmdbFetch, toMovie } from '../tmdb.js';
+import { pickDetails } from '../../../src/lib/movieDetails.js';
+import { isUpcoming } from '../../../src/lib/releaseDates.js';
 
 const MOVIE_COLUMNS = 'tmdb_id, title, year, poster_path, genres, overview';
 // With the release date (20261202031000_upcoming_bookmarks).

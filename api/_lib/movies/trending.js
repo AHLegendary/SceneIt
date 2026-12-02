@@ -1,4 +1,4 @@
-import { tmdbFetch, toMovie } from '../_lib/tmdb.js';
+import { tmdbFetch, toMovie } from '../tmdb.js';
 
 // GET /api/movies/trending   this week's most popular movies on TMDb
 //
