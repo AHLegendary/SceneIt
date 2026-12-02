@@ -111,3 +111,17 @@
 
 /* "Watch trailer" in the details panel, and why it's off when it is */
 .glass__trailer-note { font-size: 12.5px; color: var(--ink-3, #9aa7b8); }
+
+.glass__trailer-na {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #07111d;
+  color: var(--ink-3, #9aa7b8);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: default;
+}

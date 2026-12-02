@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, FakeBackend, launch, ready, screen, waitFor, within } from './helpers/harness.js'
 
 // Trailer preview on the Home glass cards and "Watch trailer" in the details
@@ -30,181 +30,82 @@ async function open({ as = alice } = {}) {
 
 const trending = () => document.querySelector('section.row-section[aria-label="Trending Now"]')
 const trendingCard = (name) => within(trending()).queryByRole('button', { name })
-const playButton = (title) => within(trending()).queryByRole('button', { name: `Play trailer: ${title}` })
 const videoCalls = () => backend.callsTo('fetch:GET /api/movies/videos')
 const trailerDialog = (name) => screen.queryByRole('dialog', { name })
 
-async function revealPlay(user, card, title) {
-  await user.hover(trendingCard(card))
-  await waitFor(() => expect(playButton(title)).toBeTruthy())
-  return playButton(title)
-}
-
 describe('on a Home card', () => {
-  it('shows no play control until the card is hovered, and none for a movie without a trailer', async () => {
-    const { user } = await open()
-    expect(trending().querySelector('.ch-play')).toBeNull()
-    expect(videoCalls()).toHaveLength(0) // nothing is looked up until there's intent
+  let playerEvents
 
-    await revealPlay(user, 'Trend One (2025)', 'Trend One')
+  beforeEach(() => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      matches: query === '(any-hover: hover)',
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    vi.stubGlobal('YT', {
+      PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2 },
+      Player: class {
+        constructor(_frame, { events }) {
+          playerEvents = events
+          queueMicrotask(() => events.onReady({ target: this }))
+        }
 
-    await user.hover(trendingCard('Trend Two (2024)'))
-    await waitFor(() => expect(backend.callsTo('fetched:GET /api/movies/videos').length).toBeGreaterThanOrEqual(2))
-    await act(async () => {})
-    expect(playButton('Trend Two')).toBeNull()
+        unMute() {}
+        playVideo() { playerEvents.onStateChange({ data: 1 }) }
+        destroy() {}
+      },
+    })
   })
 
-  it('puts the play control beside the card button, never inside it', async () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  function previewHost(name) {
+    const host = trendingCard(name).querySelector('.ch-trailer-preview')
+    Object.defineProperties(host, {
+      clientWidth: { value: 250 },
+      clientHeight: { value: 165 },
+    })
+    return host
+  }
+
+  it('plays the official embed inline without a play button and stops on leave', async () => {
     const { user } = await open()
-    const play = await revealPlay(user, 'Trend One (2025)', 'Trend One')
     const card = trendingCard('Trend One (2025)')
-    expect(card.contains(play)).toBe(false)
-    expect(card.querySelector('button, a, iframe')).toBeNull()
-    expect(play.parentElement).toBe(card.parentElement)
+    const host = previewHost('Trend One (2025)')
+    expect(host.querySelector('iframe')).toBeNull()
+    await user.hover(card)
+    await waitFor(() => expect(host.hasAttribute('data-playing')).toBe(true))
+    const url = new URL(host.querySelector('iframe').src)
+    expect(url.origin).toBe('https://www.youtube-nocookie.com')
+    expect(url.pathname).toBe('/embed/aaaaaaaaaaa')
+    expect(url.searchParams.get('start')).toBe('15')
+    expect(url.searchParams.get('controls')).toBe('0')
+    expect(trending().querySelector('.ch-play')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.unhover(card)
+    expect(host.querySelector('iframe')).toBeNull()
   })
 
-  it('opens the trailer in place: official embed, title, muted note, no details, no navigation', async () => {
+  it('leaves the artwork in place when a trailer is unavailable', async () => {
     const { user } = await open()
-    const hash = window.location.hash
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
-
-    const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
-    const frame = dialog.querySelector('iframe')
-    const src = new URL(frame.src)
-    expect(src.origin).toBe('https://www.youtube-nocookie.com')
-    expect(src.pathname).toBe('/embed/aaaaaaaaaaa')
-    expect(frame.getAttribute('title')).toBe('Trend One trailer (YouTube)')
-    expect(within(dialog).getByRole('link', { name: /Watch on YouTube/ }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=aaaaaaaaaaa')
-    expect(screen.queryByRole('dialog', { name: 'Trend One' })).toBeNull()
-    expect(window.location.hash).toBe(hash)
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Close trailer' }))
-  })
-
-  it('offers a teaser when there is no official trailer', async () => {
-    const { user } = await open()
-    await user.click(await revealPlay(user, 'Trend Three (2023)', 'Trend Three'))
-    const dialog = await screen.findByRole('dialog', { name: 'Trend Three — Teaser' })
-    expect(dialog.querySelector('iframe').src).toContain('/embed/ccccccccccc')
-  })
-
-  it('still opens the details from the card body', async () => {
-    const { user } = await open()
-    await revealPlay(user, 'Trend One (2025)', 'Trend One')
-    await user.click(trendingCard('Trend One (2025)'))
-    expect(await screen.findByRole('dialog', { name: 'Trend One' })).toBeTruthy()
-    expect(document.querySelector('iframe')).toBeNull()
-  })
-
-  it.each([
-    ['Escape', async (user) => user.keyboard('{Escape}')],
-    ['the close button', async (user, dialog) => user.click(within(dialog).getByRole('button', { name: 'Close trailer' }))],
-    ['the backdrop', async (user, dialog) => user.click(dialog.parentElement)],
-  ])('closes with %s: the player is removed and focus goes back to the play button', async (_name, close) => {
-    const { user } = await open()
-    const play = await revealPlay(user, 'Trend One (2025)', 'Trend One')
-    await user.click(play)
-    const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
-    expect(document.body.style.overflow).toBe('hidden')
-
-    await close(user, dialog)
-
-    await waitFor(() => expect(trailerDialog('Trend One — Official Trailer')).toBeNull())
-    expect(document.querySelector('iframe')).toBeNull()
-    expect(document.activeElement).toBe(playButton('Trend One'))
-    expect(document.body.style.overflow).toBe('')
-  })
-
-  it('plays one trailer at a time', async () => {
-    const { user } = await open()
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
-    await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
-    await user.keyboard('{Escape}')
-    await user.click(await revealPlay(user, 'Trend Three (2023)', 'Trend Three'))
-    await screen.findByRole('dialog', { name: 'Trend Three — Teaser' })
-    expect(document.querySelectorAll('iframe')).toHaveLength(1)
-    expect(trailerDialog('Trend One — Official Trailer')).toBeNull()
-  })
-
-  it('works from the keyboard: focusing the card reveals play, Enter opens it', async () => {
-    const { user } = await open()
-    trendingCard('Trend One (2025)').focus()
-    await waitFor(() => expect(playButton('Trend One')).toBeTruthy())
-    await user.tab()
-    expect(document.activeElement).toBe(playButton('Trend One'))
-    await user.keyboard('{Enter}')
-    expect(await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })).toBeTruthy()
-  })
-
-  it('keeps Tab inside the player', async () => {
-    const { user } = await open()
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
-    const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
-    for (let i = 0; i < 4; i++) {
-      await user.tab()
-      expect(dialog.contains(document.activeElement)).toBe(true)
-    }
-  })
-
-  it('only looks up the card the pointer stays on when it sweeps across a row', async () => {
-    const { user } = await open()
-    await user.hover(trendingCard('Trend One (2025)'))
+    const host = previewHost('Trend Two (2024)')
     await user.hover(trendingCard('Trend Two (2024)'))
-    await user.hover(trendingCard('Trend Three (2023)'))
-    await waitFor(() => expect(playButton('Trend Three')).toBeTruthy())
-    expect(videoCalls()).toHaveLength(1)
-    expect(new URL(videoCalls()[0].args.url).searchParams.get('ids')).toBe('970003')
-  })
-
-  it('remembers answers, so hovering again asks nothing', async () => {
-    const { user } = await open()
-    await revealPlay(user, 'Trend One (2025)', 'Trend One')
-    await revealPlay(user, 'Trend Three (2023)', 'Trend Three')
-    const before = videoCalls().length
-
-    await user.hover(trendingCard('Trend One (2025)'))
-    await user.hover(trendingCard('Trend Three (2023)'))
-    await new Promise((r) => setTimeout(r, 300))
-    expect(videoCalls()).toHaveLength(before)
-    expect(playButton('Trend One')).toBeTruthy()
-  })
-
-  it('shows no play control when the lookup fails, and tries again on the next hover', async () => {
-    backend.failApi('GET /api/movies/videos', { status: 502, body: { error: 'down' } }, { times: 1 })
-    const { user } = await open()
-    await user.hover(trendingCard('Trend One (2025)'))
     await waitFor(() => expect(backend.callsTo('fetched:GET /api/movies/videos')).toHaveLength(1))
-    await act(async () => {})
-    expect(playButton('Trend One')).toBeNull()
-
-    await user.unhover(trendingCard('Trend One (2025)'))
-    await revealPlay(user, 'Trend One (2025)', 'Trend One')
+    expect(host.querySelector('iframe')).toBeNull()
   })
 
-  it('works for signed-out visitors', async () => {
-    const { user } = await open({ as: null })
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
-    expect(await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })).toBeTruthy()
-  })
-
-  it('offers YouTube when the embed refuses to play', async () => {
+  it('stops the preview and opens movie details when the card is clicked', async () => {
     const { user } = await open()
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
-    const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
-    const frame = dialog.querySelector('iframe')
-
-    // Messages from other origins or windows are ignored.
-    await act(async () => {
-      window.dispatchEvent(new MessageEvent('message', { origin: 'https://evil.example', source: frame.contentWindow, data: JSON.stringify({ event: 'onError', info: 150 }) }))
-    })
-    expect(dialog.querySelector('iframe')).not.toBeNull()
-
-    await act(async () => {
-      window.dispatchEvent(new MessageEvent('message', { origin: 'https://www.youtube-nocookie.com', source: frame.contentWindow, data: JSON.stringify({ event: 'onError', info: 150 }) }))
-    })
-    const alert = await within(dialog).findByRole('alert')
-    expect(alert.textContent).toContain("doesn't allow it to play here")
-    expect(within(alert).getByRole('link', { name: 'Watch on YouTube' }).getAttribute('href')).toBe('https://www.youtube.com/watch?v=aaaaaaaaaaa')
-    expect(dialog.querySelector('iframe')).toBeNull()
+    const card = trendingCard('Trend One (2025)')
+    const host = previewHost('Trend One (2025)')
+    await user.hover(card)
+    await waitFor(() => expect(host.hasAttribute('data-playing')).toBe(true))
+    await user.click(card)
+    expect(await screen.findByRole('dialog', { name: 'Trend One' })).toBeTruthy()
+    expect(host.querySelector('iframe')).toBeNull()
   })
 })
 
@@ -230,13 +131,11 @@ describe('Watch trailer in the details panel', () => {
     expect(document.body.style.overflow).toBe('hidden') // the details panel still holds the page
   })
 
-  it('is disabled with a reason when the movie has no trailer', async () => {
+  it('shows a non-interactive tile when the movie has no trailer', async () => {
     const { user } = await open()
     const dialog = await details(user, 'Trend Two (2024)')
-    await within(dialog).findByText('No official trailer available')
-    const watch = within(dialog).getByRole('button', { name: 'Watch trailer' })
-    expect(watch.disabled).toBe(true)
-    expect(document.getElementById(watch.getAttribute('aria-describedby')).textContent).toBe('No official trailer available')
+    expect(await within(dialog).findByText('Trailer N/A')).toBeTruthy()
+    expect(within(dialog).queryByRole('button', { name: 'Watch trailer' })).toBeNull()
   })
 
   it('is disabled with a reason when the check fails, and the rest of the panel works', async () => {
@@ -267,7 +166,6 @@ describe('Watch trailer in the details panel', () => {
 describe('during a head-to-head comparison', () => {
   it('nothing plays: Rank it from the details starts the original flow with no player or play controls', async () => {
     const { user } = await open()
-    await revealPlay(user, 'Trend One (2025)', 'Trend One')
     await user.click(trendingCard('Trend One (2025)'))
     const dialog = await screen.findByRole('dialog', { name: 'Trend One' })
 
@@ -282,7 +180,11 @@ describe('during a head-to-head comparison', () => {
 describe('player notes', () => {
   it('drops the playback note once the embed has failed', async () => {
     const { user } = await open()
-    await user.click(await revealPlay(user, 'Trend One (2025)', 'Trend One'))
+    await user.click(trendingCard('Trend One (2025)'))
+    const details = await screen.findByRole('dialog', { name: 'Trend One' })
+    const watch = within(details).getByRole('button', { name: 'Watch trailer' })
+    await waitFor(() => expect(watch.disabled).toBe(false))
+    await user.click(watch)
     const dialog = await screen.findByRole('dialog', { name: 'Trend One — Official Trailer' })
     expect(within(dialog).getByText(/Starts muted|Press play/)).toBeTruthy()
     const frame = dialog.querySelector('iframe')
@@ -305,6 +207,8 @@ describe('row prefetch', () => {
 
   it('looks up a row\'s trailers in one request when it comes into view, so hovering asks nothing', async () => {
     vi.stubGlobal('IntersectionObserver', OnScreen)
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('YT', { Player: class {} })
     try {
       const { user } = await open()
       await waitFor(() => expect(backend.callsTo('fetched:GET /api/movies/videos').length).toBeGreaterThan(0))
@@ -317,11 +221,9 @@ describe('row prefetch', () => {
         await user.hover(trendingCard(card))
         await new Promise((r) => setTimeout(r, 200))
       }
-      expect(playButton('Trend One')).toBeTruthy()
-      expect(playButton('Trend Two')).toBeNull()
-      expect(playButton('Trend Three')).toBeTruthy()
       expect(videoCalls()).toHaveLength(before)
     } finally {
+      vi.restoreAllMocks()
       vi.unstubAllGlobals()
     }
   })
