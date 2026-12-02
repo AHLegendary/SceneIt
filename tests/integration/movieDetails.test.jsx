@@ -555,11 +555,12 @@ describe('where to watch', () => {
     expect(within(section).getByRole('link', { name: 'Apple TV, rent, opens TMDb' }).textContent).toBe('Apple TV')
   })
 
-  it('stays hidden when no service has the movie', async () => {
+  it('says so when no service has the movie yet', async () => {
     const { user } = await open()
     const dialog = await dune(user)
-    await within(dialog).findByRole('button', { name: /Rank/ })
-    expect(within(dialog).queryByRole('region', { name: 'Where to watch' })).toBeNull()
+    const section = await within(dialog).findByRole('region', { name: 'Where to watch' })
+    expect(within(section).getByText('No streaming, rental or purchase options are available yet.')).toBeTruthy()
+    expect(within(section).queryByRole('link')).toBeNull()
   })
 
   it('stays hidden when the lookup fails, and the panel still works', async () => {

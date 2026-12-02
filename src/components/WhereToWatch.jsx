@@ -24,8 +24,17 @@ export default function WhereToWatch({ tmdbId }) {
 
   const info = loaded?.tmdbId === tmdbId ? loaded.found : null
 
-  const groups = GROUPS.filter(([key]) => info?.[key]?.length)
-  if (!groups.length) return null
+  if (!info) return null
+
+  const groups = GROUPS.filter(([key]) => info[key]?.length)
+  if (!groups.length) {
+    return (
+      <section className="watchwhere" aria-label="Where to watch">
+        <h3 className="watchwhere__title">Where to watch</h3>
+        <p className="watchwhere__empty">No streaming, rental or purchase options are available yet.</p>
+      </section>
+    )
+  }
 
   return (
     <section className="watchwhere" aria-label="Where to watch">
