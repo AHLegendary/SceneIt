@@ -3,7 +3,9 @@ import FriendAction from '../components/FriendAction.jsx'
 import ProfileHighlights from '../components/ProfileHighlights.jsx'
 import RecentlyRanked from '../components/RecentlyRanked.jsx'
 import Watchlist, { WATCHLIST_PREVIEW } from '../components/Watchlist.jsx'
+import WatchedWithFriends from '../components/WatchedWithFriends.jsx'
 import { ArtIcon, CineStage } from '../features/library/CineStage.jsx'
+import { useWatchedWithFriends } from '../lib/mentions.js'
 import { userListHref, userWatchlistHref } from '../lib/route.js'
 import { profileImageUrl } from '../lib/profileMedia.js'
 import { useProfileLookup } from '../lib/useProfileLookup.js'
@@ -17,10 +19,13 @@ const LOAD_ERROR = "Couldn't load this profile. Check your connection and try ag
 //   public (or you're friends)  -> pronouns, bio, and their top movies
 //   private, you're logged in   -> a private notice with an Add friend button
 //   private, logged out         -> can't tell it apart from a missing user
-export default function UserProfilePage({ username, account, onOpen }) {
+// `watchedWith` (a TMDb id, from #/u/<name>/watched-with/<id>) scrolls to that
+// movie in their "Watched with friends" row and flashes it.
+export default function UserProfilePage({ username, account, onOpen, watchedWith = null }) {
   const { view, relation, friendsReady, signedIn, retry } = useProfileLookup(username, account, '/profile')
   const list = useUserTiers(view.kind === 'profile' ? view.profile.id : null)
   const watchlist = useUserWatchlist(view.kind === 'profile' ? view.profile.id : null)
+  const watched = useWatchedWithFriends(view.kind === 'profile' ? view.profile.id : null)
   const rankedIds = useMemo(() => new Set(list.tiers.flat().map((m) => m.id)), [list.tiers])
   const known = view.profile ?? view.user
   // Profile pictures live in storage keyed by user id; fall back to the
@@ -167,6 +172,14 @@ export default function UserProfilePage({ username, account, onOpen }) {
               fullListHref={userListHref(profile.username)}
               onOpen={onOpen}
               headingIcon={<ArtIcon name="profile-clapper" size={26} />}
+            />
+            <WatchedWithFriends
+              status={watched.status}
+              items={watched.items}
+              viewerId={account?.user?.id ?? null}
+              onRetry={watched.retry}
+              onOpen={onOpen}
+              highlight={watchedWith}
             />
           </>
         )}

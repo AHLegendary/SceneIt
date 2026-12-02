@@ -128,6 +128,7 @@ describe('login state', () => {
       commentId: 'c1',
       reviewAuthorUsername: 'me_99',
       movieTitle: 'Dune',
+      movieId: null,
       preview: 'Nice',
       available: true,
     })
@@ -302,5 +303,12 @@ describe('friend tagging links (notificationHref)', () => {
     expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: 'r1' })).toBe('#/u/sam/review/r1')
     expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: null })).toBe('#/u/sam')
     expect(notificationHref('watched_with', { reviewAuthorUsername: null, reviewId: null })).toBeNull()
+  })
+
+  it('watched with and no review: their profile, picked out at the movie', async () => {
+    const { notificationHref } = await import('../../src/lib/notifications.js')
+    expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: null, movieId: 693134 })).toBe('#/u/sam/watched-with/693134')
+    // A review still wins over the profile.
+    expect(notificationHref('watched_with', { reviewAuthorUsername: 'sam', reviewId: 'r1', movieId: 693134 })).toBe('#/u/sam/review/r1')
   })
 })

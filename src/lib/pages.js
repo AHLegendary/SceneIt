@@ -33,7 +33,7 @@ export const PROFILE_SHORTCUTS = [
 // 'community' is the Reviews and Leaderboard tabs (#/community, #/community/leaderboard); the old #/leaderboard address opens the second one.
 // 'user' is someone else's profile (#/u/name, see route.js); it has no tab.
 // 'watchlist' is your own watchlist (#/watchlist); 'user-watchlist' is someone else's (#/u/name/watchlist).
-// 'review' is one review and its comments (#/u/name/review/id); it has no tab, and anyone can read it.
+// 'review' is one review and its comments (#/u/name/review/id); anyone can read it. It has no tab of its own: the top nav shows it under Community.
 // 'blend' is one Movie Blend (#/blends/id); it has no tab either, and needs an account.
 // Pages anyone can see without logging in. Everything else needs an account.
 export const PUBLIC_PAGES = new Set(['home', 'community', 'login', 'signup', 'user', 'user-list', 'user-watchlist', 'review'])

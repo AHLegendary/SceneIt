@@ -3,8 +3,10 @@ import Icon from '../components/Icon.jsx'
 import ProfileHighlights from '../components/ProfileHighlights.jsx'
 import RecentlyRanked from '../components/RecentlyRanked.jsx'
 import Watchlist, { WATCHLIST_PREVIEW } from '../components/Watchlist.jsx'
+import WatchedWithFriends from '../components/WatchedWithFriends.jsx'
 import { ArtIcon, CineStage } from '../features/library/CineStage.jsx'
 import { profileImageUrl, removeProfileImage, uploadProfileImage } from '../lib/profileMedia.js'
+import { useWatchedWithFriends } from '../lib/mentions.js'
 import { fetchProfile, saveProfile } from '../lib/profileQueries.js'
 import { useFriendGroups } from '../lib/useFriends.js'
 import {
@@ -46,6 +48,7 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
   const userId = account.user.id
   const tiers = useMyTiers()
   const watchlist = useMyWatchlist()
+  const watchedWith = useWatchedWithFriends(userId)
   const rankedIds = useMemo(() => new Set(tiers.flat().map((m) => m.id)), [tiers])
   const { friends, incoming } = useFriendGroups()
   const [editing, setEditing] = useState(false)
@@ -275,6 +278,7 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
             <ProfileHighlights tiers={tiers} onOpen={onOpen} onStartRanking={() => onNavigate?.('my-list')} />
             <Watchlist status={watchlist.status} movies={watchlist.movies} rankedIds={rankedIds} onRetry={retryMyWatchlist} onOpen={onOpen} onRemove={removeFromWatchlist} onRank={onRank} limit={WATCHLIST_PREVIEW} fullHref="#/watchlist" row headingIcon={<ArtIcon name="profile-bookmark" size={26} />} />
             <RecentlyRanked key={userId} userId={userId} username={username} tiers={tiers} isOwner fullListHref="#/my-list" onOpen={onOpen} headingIcon={<ArtIcon name="profile-clapper" size={26} />} />
+            <WatchedWithFriends status={watchedWith.status} items={watchedWith.items} viewerId={userId} onRetry={watchedWith.retry} onOpen={onOpen} />
           </>
         )}
 

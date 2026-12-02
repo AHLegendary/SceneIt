@@ -939,6 +939,43 @@ export class FakeBackend {
     return this.watchedWithOf(uid, movieId)
   }
 
+  // get_watched_with_for_user(p_user_id) (20261202040000): the live tags
+  // p_user_id is part of, either side, one row per (movie, other person),
+  // newest first. Only while the reader can see both people.
+  getWatchedWithForUser(uid, userId) {
+    const live = this.watched_with.filter(
+      (w) => (w.user_id === userId || w.friend_id === userId)
+        && !w.removed_at
+        && this.rankings.some((r) => r.user_id === w.user_id && r.movie_id === w.movie_id)
+        && this.areFriends(w.user_id, w.friend_id)
+        && this.canView(uid, w.user_id)
+        && this.canView(uid, w.friend_id),
+    )
+    const byPair = new Map()
+    for (const w of live) {
+      const friendId = w.user_id === userId ? w.friend_id : w.user_id
+      const key = `${w.movie_id}:${friendId}`
+      const seen = byPair.get(key)
+      if (!seen || seen.tagged_at < w.created_at) byPair.set(key, { movie_id: w.movie_id, friend_id: friendId, tagged_at: w.created_at })
+    }
+    return [...byPair.values()]
+      .map((row) => ({ row, movie: this.movies.find((m) => m.tmdb_id === row.movie_id), friend: this.profiles.find((p) => p.id === row.friend_id) }))
+      .filter(({ movie, friend }) => movie && friend)
+      .sort((a, b) => (a.row.tagged_at !== b.row.tagged_at ? (a.row.tagged_at < b.row.tagged_at ? 1 : -1) : a.movie.title !== b.movie.title ? (a.movie.title < b.movie.title ? -1 : 1) : a.friend.username < b.friend.username ? -1 : 1))
+      .map(({ row, movie, friend }) => ({
+        movie_id: row.movie_id,
+        title: movie.title,
+        year: movie.year ?? null,
+        poster_path: movie.poster_path ?? null,
+        genres: movie.genres ?? [],
+        overview: movie.overview ?? '',
+        release_date: movie.release_date ?? null,
+        friend_id: row.friend_id,
+        friend_username: friend.username,
+        tagged_at: row.tagged_at,
+      }))
+  }
+
   // set_watched_with(p_movie_id, p_user_ids).
   setWatchedWith(uid, movieId, userIds) {
     if (!uid) throw pgError('not_signed_in', '28000')
@@ -1068,6 +1105,7 @@ export class FakeBackend {
             movie_title: available ? this.movies.find((m) => m.tmdb_id === n.movie_id)?.title ?? null : null,
             preview: null,
             available,
+            movie_id: available ? n.movie_id : null, // 20261202040000
           }
         }
         const mentionPreview = n.type === 'mention' && available
@@ -1091,6 +1129,7 @@ export class FakeBackend {
               ? (comment ?? review)?.hidden_reason ?? null
               : comment ? [...comment.body].slice(0, 120).join('') : null,
           available,
+          movie_id: null,
         }
       })
   }
@@ -1110,6 +1149,7 @@ export class FakeBackend {
         review_id: available ? this.watchedWithReview(uid, n)?.id ?? null : null,
         comment_id: null,
         review_author_username: available ? this.profiles.find((p) => p.id === n.actor_id)?.username ?? null : null,
+        movie_id: available ? n.movie_id : null, // 20261202040000
       }]
     }
     const review = this.reviews.find((r) => r.id === n.review_id)
@@ -1120,6 +1160,7 @@ export class FakeBackend {
       review_id: n.review_id,
       comment_id: n.comment_id,
       review_author_username: visible ? this.profiles.find((p) => p.id === review.user_id)?.username ?? null : null,
+      movie_id: null,
     }]
   }
 
@@ -1774,6 +1815,8 @@ class FakeClient {
         case 'get_watched_with':
           if (!uid) return { data: null, error: pgError('permission denied for function get_watched_with', '42501') }
           return { data: b.getWatchedWith(uid, args.p_movie_id), error: null }
+        case 'get_watched_with_for_user':
+          return { data: b.getWatchedWithForUser(uid, args.p_user_id), error: null }
         case 'set_watched_with':
           if (!uid) return { data: null, error: pgError('permission denied for function set_watched_with', '42501') }
           return { data: b.setWatchedWith(uid, args.p_movie_id, args.p_user_ids), error: null }

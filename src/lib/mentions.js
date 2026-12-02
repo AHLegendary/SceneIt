@@ -13,10 +13,11 @@
 // the posts on a page into one request, and only for text that has an @ in it.
 //
 // Watched-with tags are separate from the text: set_watched_with() replaces
-// who you watched a ranked movie with.
+// who you watched a ranked movie with, and get_watched_with_for_user() gives a
+// profile's "Watched with friends" row (both sides of each tag).
 
 import { useEffect, useState } from 'react'
-import { getMovie } from './localStore.js'
+import { getMovie, getMovieByTmdbId, movieFromDb } from './localStore.js'
 import { supabase } from './supabase.js'
 import { subscribe as subscribeAccount, getState as getAccount } from './supabaseStore.js'
 
@@ -33,6 +34,7 @@ export const MAX_SUGGESTIONS = 6
 
 export const WATCHED_WITH_LOAD_ERROR = "Couldn't load who you watched this with. If you add people now, they will replace that list."
 export const WATCHED_WITH_SAVE_ERROR = "Couldn't save who you watched this with. Check your connection and try again."
+export const WATCHED_WITH_PROFILE_ERROR = "Couldn't load the movies watched with friends. Check your connection and try again."
 export const NOT_FRIENDS = 'You can only tag friends. Someone you picked is no longer your friend.'
 export const TOO_MANY_TAGS = `You can tag up to ${MAX_TAGS} friends.`
 
@@ -228,4 +230,58 @@ export async function saveWatchedWith(movieId, userIds) {
     throw new Error(WATCHED_WITH_SAVE_ERROR)
   }
   return toTags(data)
+}
+
+// A profile's "Watched with friends" row: the movies `userId` watched with
+// friends, whether they did the tagging or a friend tagged them. One entry per
+// movie, newest tag first: [{ movie, friends: [{ id, username }], taggedAt }].
+// The database only returns tags the reader is allowed to see (see
+// 20261202040000_watched_with_profiles.sql), so a private profile you can't see
+// gives an empty list, not an error.
+export async function fetchWatchedWithForUser(userId) {
+  const { data, error } = await supabase.rpc('get_watched_with_for_user', { p_user_id: userId })
+  if (error) throw new Error(WATCHED_WITH_PROFILE_ERROR)
+  return rowsToWatchedWith(data)
+}
+
+// Groups get_watched_with_for_user rows (one per movie and friend) by movie,
+// keeping the order they came in (newest first).
+export function rowsToWatchedWith(rows) {
+  const byMovie = new Map()
+  for (const row of rows ?? []) {
+    let entry = byMovie.get(row.movie_id)
+    if (!entry) {
+      const movie = movieFromDb({ ...row, tmdb_id: row.movie_id }) || getMovieByTmdbId(row.movie_id)
+      if (!movie) continue
+      entry = { movie, friends: [], taggedAt: row.tagged_at }
+      byMovie.set(row.movie_id, entry)
+    }
+    if (!entry.friends.some((f) => f.id === row.friend_id)) entry.friends.push({ id: row.friend_id, username: row.friend_username })
+  }
+  return [...byMovie.values()]
+}
+
+// Loads one profile's "Watched with friends" row. Same shape as
+// useUserWatchlist: { status: 'idle' | 'loading' | 'ready' | 'error', items, retry }.
+export function useWatchedWithFriends(userId) {
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState({ key: null, status: 'idle', items: [] })
+  const key = `${userId}:${attempt}`
+
+  useEffect(() => {
+    if (!userId) return undefined
+    let current = true
+    fetchWatchedWithForUser(userId).then(
+      (items) => current && setResult({ key, status: 'ready', items }),
+      () => current && setResult({ key, status: 'error', items: [] }),
+    )
+    return () => {
+      current = false
+    }
+  }, [userId, key])
+
+  let state = result
+  if (!userId) state = { status: 'idle', items: [] }
+  else if (result.key !== key) state = { status: 'loading', items: [] }
+  return { status: state.status, items: state.items, retry: () => setAttempt((n) => n + 1) }
 }

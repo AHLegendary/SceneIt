@@ -15,6 +15,10 @@ function decode(part) {
 //   #/u/reil_99              -> { page: 'user', username: 'reil_99' }
 //   #/u/reil_99/my-list      -> { page: 'user-list', username: 'reil_99' }
 //   #/u/reil_99/watchlist    -> { page: 'user-watchlist', username: 'reil_99' }
+//   #/u/reil_99/watched-with/<tmdbId>
+//                            -> { page: 'user', username: 'reil_99', watchedWith: <tmdbId> }
+//                               (their profile, scrolled to that movie in "Watched with friends";
+//                               a watched-with notification links here when there's no review)
 //   #/u/reil_99/review/<id>  -> { page: 'review', username: 'reil_99', reviewId: '<id>' }
 //   #/u/reil_99/review/<id>/c/<commentId>
 //                            -> { page: 'review', username: 'reil_99', reviewId: '<id>', commentId: '<commentId>' }
@@ -56,6 +60,14 @@ export function parseHash(hash) {
     return { page: 'review', username, reviewId }
   }
 
+  const watchedMatch = raw.match(/^u\/([^/?#]+)\/watched-with\/(\d+)$/)
+  if (watchedMatch) {
+    const username = decode(watchedMatch[1])
+    const watchedWith = Number(watchedMatch[2])
+    if (username === null || !Number.isSafeInteger(watchedWith) || watchedWith <= 0) return { page: DEFAULT_PAGE, username: null }
+    return { page: 'user', username, watchedWith }
+  }
+
   const userMatch = raw.match(/^u\/([^/?#]+)(?:\/(my-list|watchlist))?$/)
   if (userMatch) {
     const username = decode(userMatch[1])
@@ -75,6 +87,12 @@ export function blendHref(blendId) {
 // Link to another user's profile.
 export function userHref(username) {
   return `#/u/${encodeURIComponent(username)}`
+}
+
+// Link to another user's profile, scrolled to one movie (a TMDb id) in their
+// "Watched with friends" row.
+export function userWatchedWithHref(username, tmdbId) {
+  return `${userHref(username)}/watched-with/${encodeURIComponent(tmdbId)}`
 }
 
 // Link to another user's full ranked list.
