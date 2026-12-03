@@ -28,17 +28,23 @@ export function languageOf(locale) {
 // etc. are never picked. Within a
 // tier the sharpest, then the newest, wins. Returns only what the app needs.
 export function pickTrailer(results, lang = 'en') {
+  return pickTrailerOptions(results, lang)[0] ?? null
+}
+
+export function pickTrailerOptions(results, lang = 'en') {
   const videos = (Array.isArray(results) ? results : []).filter(isEmbeddable)
   const tiers = [
     (v) => v.type === 'Trailer' && v.official === true && v.iso_639_1 === lang,
     (v) => v.type === 'Trailer' && v.official === true,
     (v) => v.type === 'Teaser' && v.official === true,
   ]
+  const unique = new Map()
   for (const fits of tiers) {
-    const found = videos.filter(fits).sort(byQuality)
-    if (found.length) return toTrailer(found[0])
+    for (const video of videos.filter(fits).sort(byQuality)) {
+      if (!unique.has(video.key)) unique.set(video.key, toTrailer(video))
+    }
   }
-  return null
+  return [...unique.values()]
 }
 
 function byQuality(a, b) {

@@ -1,10 +1,10 @@
 import { tmdbFetch } from '../tmdb.js';
-import { languageOf, pickTrailer } from '../../../src/lib/trailerPick.js';
+import { languageOf, pickTrailerOptions } from '../../../src/lib/trailerPick.js';
 
 // GET /api/movies/videos?ids=157336,27205&lang=en
 //
 // The trailer to show for each movie (up to 20 per request, so a whole row is
-// one call): TMDb's /movie/{id}/videos, narrowed by pickTrailer to an official
+// one call): TMDb's /movie/{id}/videos, narrowed by pickTrailerOptions to an official
 // YouTube trailer (viewer's language first), else a teaser. Returns
 //   { results: { "157336": { key, site, name, type, official, language } | null, ... },
 //     failed: [ids TMDb couldn't answer for] }
@@ -44,7 +44,9 @@ async function lookup(id, lang) {
       language: lang,
       include_video_language: lang === 'en' ? 'en,null' : `${lang},en,null`,
     });
-    return { trailer: pickTrailer(data?.results, lang) };
+    const [primary, ...others] = pickTrailerOptions(data?.results, lang);
+    const alternateKeys = others.slice(0, 3).map(({ key }) => key);
+    return { trailer: alternateKeys.length ? { ...primary, alternateKeys } : primary ?? null };
   } catch (error) {
     // TMDb doesn't know the movie: nothing to play, and that's an answer.
     if (error.status === 404) return { trailer: null };

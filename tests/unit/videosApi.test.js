@@ -39,6 +39,23 @@ describe('GET /api/movies/videos', () => {
     expect(res.headers['Cache-Control']).toMatch(/s-maxage/)
   })
 
+  it('returns up to three distinct official alternatives for hover playback', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ok({ results: [
+      trailer('aaaaaaaaaaa', { size: 2160 }),
+      trailer('bbbbbbbbbbb', { size: 1080 }),
+      trailer('bbbbbbbbbbb', { size: 720 }),
+      trailer('ccccccccccc', { size: 720 }),
+      trailer('ddddddddddd', { type: 'Teaser' }),
+      trailer('eeeeeeeeeee', { size: 2160, official: false }),
+      trailer('fffffffffff', { type: 'Teaser', size: 0 }),
+    ] })))
+    const res = await call({ id: '1' })
+    expect(res.body.results['1']).toMatchObject({
+      key: 'aaaaaaaaaaa',
+      alternateKeys: ['bbbbbbbbbbb', 'ccccccccccc', 'ddddddddddd'],
+    })
+  })
+
   it('asks TMDb server-side with the token and the viewer\'s language, and never returns the token', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ok({ results: [] })))
     const res = await call({ ids: '7', lang: 'fr' })
