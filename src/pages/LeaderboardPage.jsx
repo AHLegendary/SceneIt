@@ -1,3 +1,4 @@
+import ListingTrailer from '../components/ListingTrailer.jsx'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SearchField } from '../components/CommunitySearch.jsx'
 import Icon from '../components/Icon.jsx'
@@ -344,8 +345,14 @@ function Podium({ rows, valueOf, onOpen }) {
 function PosterFill({ movie, wide = false }) {
   const [failed, setFailed] = useState(false)
   const src = wide ? imageUrl(movie.backdrop_path, 'w300') ?? posterUrl(movie, 'w185') : posterUrl(movie, 'w342')
-  if (src && !failed) return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-  return <span className="cm-blank">{movie.title}</span>
+  return (
+    <>
+      {src && !failed
+        ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        : <span className="cm-blank">{movie.title}</span>}
+      <ListingTrailer tmdbId={movie.tmdb_id} />
+    </>
+  )
 }
 
 // Ranked rows: rank, picture, title, genres and runtime, the value.

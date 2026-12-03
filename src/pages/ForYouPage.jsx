@@ -141,7 +141,7 @@ export default function ForYouPage({ onOpen, onAdd }) {
               {row.items.map((item) => (
                 <li key={item.movie.id}>
                   <button type="button" className="rec for-you-card" onClick={() => onOpen(item.movie.id)}>
-                    <Poster title={item.movie.title} src={posterUrl(item.movie, 'w342')} size="md" />
+                    <Poster previewId={item.movie.tmdb_id} title={item.movie.title} src={posterUrl(item.movie, 'w342')} size="md" />
                     <span className="rec__title">{item.movie.title}</span>
                     <span className="rec__meta">{recLabel(item, row.id)}</span>
                   </button>

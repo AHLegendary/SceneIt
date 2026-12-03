@@ -230,7 +230,6 @@
   .app .mb-btn { min-height: 44px; }
   .app .mb-hero__actions { grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); }
   .app .mb-invite__actions { gap: 8px; }
-  .app .mb-compat__pop { max-width: min(300px, 76vw); }
   .app .mb-poster { flex-basis: clamp(104px, 32vw, 152px); }
 
   .app .overlay { padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }

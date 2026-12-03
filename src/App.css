@@ -2414,3 +2414,24 @@ a.comment__name:hover { color: var(--accent); }
 }
 /* A soft ring on suggestion avatars, like the storyboard (friend tagging) */
 .mention-pop__item .avatar { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35); }
+
+.listing-poster { display: inline-grid; position: relative; min-width: 0; }
+.rec .listing-poster { display: grid; width: 100%; }
+.cm-row__thumb, .cm-pod__poster, .cm-card__poster, .mb-poster__frame { position: relative; }
+.ch-trailer-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.ch-trailer-preview[data-playing] { opacity: 1; }
+.ch-trailer-preview iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}

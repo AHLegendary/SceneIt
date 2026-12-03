@@ -62,7 +62,7 @@ export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, 
         {visible.map((movie) => (
           <Item key={movie.id} className="wlist__item" row={row}>
             <button type="button" className="wlist__open" onClick={() => onOpen(movie.id)} aria-label={`Open ${movie.title}`}>
-              <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
+              <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
               <span className="wlist__title">{movie.title}</span>
             </button>
             {onRank && (

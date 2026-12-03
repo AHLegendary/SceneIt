@@ -569,7 +569,16 @@
   .mb-hero__actions { grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); }
   .mb-hero__actions .mb-btn { flex: 1; height: 44px; }
   .mb-art { opacity: 0.12; }
-  .mb-compat__pop { left: 0; }
+}
+@media (max-width: 760px) {
+  .mb .mb-compat__pop {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: 100%;
+    margin-top: 10px;
+    overflow-wrap: anywhere;
+  }
 }
 
 @media (pointer: coarse) {

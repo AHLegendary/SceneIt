@@ -44,7 +44,7 @@ export default function ReviewCard({ movie, score, review, author, isOwner = fal
       )}
       <div className="rcard__inner">
         <button type="button" className="rcard__poster" onClick={() => onOpenMovie?.(movie.id)} aria-label={`Open ${movie.title}`}>
-          <Poster title={movie.title} src={posterUrl(movie, 'w185')} size="md" />
+          <Poster previewId={onOpenMovie ? movie.tmdb_id : null} title={movie.title} src={posterUrl(movie, 'w185')} size="md" />
         </button>
         <div className="rcard__main">
           <header className="rcard__head">

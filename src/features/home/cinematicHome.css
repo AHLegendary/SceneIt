@@ -314,26 +314,9 @@
 .ch-tilt:has(.ch-card:focus-visible)::after { opacity: 1; }
 .ch-tilt:hover .ch-reflection,
 .ch-tilt:has(.ch-card:focus-visible) .ch-reflection { opacity: 0.5; }
-.ch-trailer-preview {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-.ch-trailer-preview[data-playing] { opacity: 1; }
 .ch-card:has(.ch-trailer-preview[data-playing]) :is(.card__text, .card__rank, .card__badge, .card__ranked) { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .ch .ch-card:hover :is(.card__text, .card__rank, .card__badge, .card__ranked) { visibility: hidden; }
-}
-.ch-trailer-preview iframe {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: block;
-  border: 0;
-  transform-origin: top left;
-  pointer-events: none;
 }
 
 .ch .ch-card:focus-visible { outline: 2px solid #e8fbff; outline-offset: 3px; }
