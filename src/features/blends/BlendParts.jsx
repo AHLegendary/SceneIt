@@ -68,12 +68,14 @@ export function CompatibilityMeter({ compatibility, loading = false, size = 'md'
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => e.key === 'Escape' && setOpen(false)
-    const onDown = (e) => wrap.current && !wrap.current.contains(e.target) && setOpen(false)
+    // Wait until after the click so collapsing the note cannot shift the
+    // destination card or link out from under the pointer before activation.
+    const onClick = (e) => wrap.current && !wrap.current.contains(e.target) && setOpen(false)
     window.addEventListener('keydown', onKey)
-    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('click', onClick)
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('click', onClick)
     }
   }, [open])
 
@@ -122,19 +124,17 @@ export function CompatibilityMeter({ compatibility, loading = false, size = 'md'
           <span className="mb-compat__value mb-compat__value--muted">{unavailableText(c)}</span>
         </div>
       )}
-      {open && (
-        <div id={popId} className="mb-compat__pop" role="note">
-          <p className="mb-compat__pop-title">How compatibility works</p>
-          <p>We compare how you ranked the same movies and how similar your genre tastes are.</p>
-          {preliminary && (
-            <p><strong>Preliminary</strong> means some members haven’t ranked many of the same movies yet, so the score may lean more on genre tastes.</p>
-          )}
-          {percent === null && c && c.memberCount >= 2 && (
-            <p>There aren’t enough rankings to show a score yet.</p>
-          )}
-          <p className="mb-compat__pop-note">Your score can change as members rank more movies.</p>
-        </div>
-      )}
+      <div id={popId} className="mb-compat__pop" role="note" hidden={!open}>
+        <p className="mb-compat__pop-title">How compatibility works</p>
+        <p>We compare how you ranked the same movies and how similar your genre tastes are.</p>
+        {preliminary && (
+          <p><strong>Preliminary</strong> means some members haven’t ranked many of the same movies yet, so the score may lean more on genre tastes.</p>
+        )}
+        {percent === null && c && c.memberCount >= 2 && (
+          <p>There aren’t enough rankings to show a score yet.</p>
+        )}
+        <p className="mb-compat__pop-note">Your score can change as members rank more movies.</p>
+      </div>
     </div>
   )
 }

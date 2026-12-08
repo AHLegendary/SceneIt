@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAccount } from '../../lib/useMyList.js'
 import {
   BLEND_GONE,
@@ -38,6 +38,8 @@ export default function BlendDetailPage({ blendId, onOpen }) {
   const [leaving, setLeaving] = useState(false)
   const [leaveError, setLeaveError] = useState(null)
   const [managing, setManaging] = useState(false)
+  const manageButton = useRef(null)
+  const leaveButton = useRef(null)
   // { text, retry } shown after leaving fails
   const [flash, setFlash] = useState(null)
 
@@ -142,11 +144,11 @@ export default function BlendDetailPage({ blendId, onOpen }) {
           </div>
           <span className="mb-hero__divider" aria-hidden="true" />
           <div className="mb-hero__actions">
-            <button type="button" className="mb-btn mb-btn--dark" onClick={() => { setLeaveError(null); setConfirmLeave(true) }}>
+            <button type="button" className="mb-btn mb-btn--dark" ref={leaveButton} onClick={() => { setLeaveError(null); setConfirmLeave(true) }}>
               Leave blend
             </button>
             {isOwner && (
-              <button type="button" className="mb-btn mb-btn--outline" aria-haspopup="dialog" onClick={() => setManaging(true)}>
+              <button type="button" className="mb-btn mb-btn--outline" ref={manageButton} aria-haspopup="dialog" onClick={() => setManaging(true)}>
                 <KitIcon name="manage" size={22} />
                 Manage Blend
               </button>
@@ -210,7 +212,10 @@ export default function BlendDetailPage({ blendId, onOpen }) {
           busy={leaving}
           error={leaveError}
           onConfirm={leave}
-          onCancel={() => setConfirmLeave(false)}
+          onCancel={() => {
+            setConfirmLeave(false)
+            leaveButton.current?.focus({ preventScroll: true })
+          }}
         >
           {isOwner ? (
             <p>
@@ -232,7 +237,10 @@ export default function BlendDetailPage({ blendId, onOpen }) {
           ownerId={owner.id}
           onChanged={() => setAttempt((n) => n + 1)}
           onGone={returnToBlends}
-          onClose={() => setManaging(false)}
+          onClose={() => {
+            setManaging(false)
+            manageButton.current?.focus({ preventScroll: true })
+          }}
         />
       )}
     </section>

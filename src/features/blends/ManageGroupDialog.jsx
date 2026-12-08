@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Avatar from '../../components/Avatar.jsx'
 import { loadFriends } from '../../lib/friends.js'
 import { userHref } from '../../lib/route.js'
@@ -31,6 +31,8 @@ function formatDate(iso) {
 export default function ManageGroupDialog({ blendId, name, members, sentInvites, ownerId, onChanged, onGone, onClose }) {
   const titleId = useId()
   const trapRef = useFocusTrap()
+  const closeButton = useRef(null)
+  const confirmTrigger = useRef(null)
   const { status: friendsStatus, error: friendsError } = useFriends()
   const { friends } = useFriendGroups()
   const [draft, setDraft] = useState(name ?? '')
@@ -113,6 +115,11 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
     }
   }
 
+  function cancelConfirmation() {
+    setConfirm(null)
+    confirmTrigger.current?.focus({ preventScroll: true })
+  }
+
   async function runConfirmed() {
     setConfirmBusy(true)
     setConfirmError(null)
@@ -120,6 +127,7 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
       if (confirm.kind === 'remove') await removeBlendMember(blendId, confirm.target.id)
       else await cancelBlendInvite(confirm.target.id)
       setConfirm(null)
+      closeButton.current?.focus({ preventScroll: true })
       onChanged()
     } catch (e) {
       if (e.code === 'blend_not_found') {
@@ -146,7 +154,7 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
             <KitIcon name="manage" size={26} />
             Manage Blend
           </h2>
-          <button type="button" className="dialog__close" aria-label="Close" onClick={onClose}>
+          <button type="button" className="dialog__close" aria-label="Close" ref={closeButton} autoFocus onClick={onClose}>
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <path d="M6 6l12 12M18 6 6 18" />
             </svg>
@@ -207,7 +215,11 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
                       type="button"
                       className="row__btn mb-danger-link"
                       aria-label={`Remove ${member.username}`}
-                      onClick={() => { setConfirmError(null); setConfirm({ kind: 'remove', target: member }) }}
+                      onClick={(event) => {
+                        confirmTrigger.current = event.currentTarget
+                        setConfirmError(null)
+                        setConfirm({ kind: 'remove', target: member })
+                      }}
                     >
                       Remove
                     </button>
@@ -243,7 +255,11 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
                         type="button"
                         className="row__btn"
                         aria-label={`Cancel invite to ${sent.username}`}
-                        onClick={() => { setConfirmError(null); setConfirm({ kind: 'cancel', target: sent }) }}
+                        onClick={(event) => {
+                          confirmTrigger.current = event.currentTarget
+                          setConfirmError(null)
+                          setConfirm({ kind: 'cancel', target: sent })
+                        }}
                       >
                         Cancel invite
                       </button>
@@ -303,7 +319,7 @@ export default function ManageGroupDialog({ blendId, name, members, sentInvites,
           busy={confirmBusy}
           error={confirmError}
           onConfirm={runConfirmed}
-          onCancel={() => setConfirm(null)}
+          onCancel={cancelConfirmation}
         >
           {confirm.kind === 'remove' ? (
             <p>
