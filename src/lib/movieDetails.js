@@ -62,6 +62,22 @@ export function pickRatings(omdb = {}) {
   }
 }
 
+// Fills scores missing from a fresh OMDb answer with the ones from an earlier
+// check. OMDb sometimes leaves a score out (usually Rotten Tomatoes) for a movie
+// it gave one for before, and dropping a score is far likelier than the score
+// really disappearing (#138). Both arguments are { imdb, imdb_votes, rt }-shaped;
+// other fields of `fresh` are kept as they are.
+export function keepKnownScores(previous, fresh) {
+  if (!previous) return fresh
+  const merged = { ...fresh }
+  if (merged.rt === null && previous.rt != null) merged.rt = previous.rt
+  if (merged.imdb === null && previous.imdb != null) {
+    merged.imdb = previous.imdb
+    merged.imdb_votes = previous.imdb_votes ?? null
+  }
+  return merged
+}
+
 // 642123 -> "642K", 1500000 -> "1.5M", 950 -> "950"
 export function formatVotes(count) {
   if (!Number.isFinite(count) || count <= 0) return null
