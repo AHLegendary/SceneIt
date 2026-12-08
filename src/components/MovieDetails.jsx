@@ -52,15 +52,18 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
   const communityLoaded = communityFor?.id === movie.id ? communityFor : null
   const community = communityLoaded && !communityLoaded.failed ? communityLoaded : { weekly: null, monthly: null }
   const runtime = formatRuntime(movie.runtime)
-  // Outside scores always come from the live lookup (/api/movies/ratings), for catalog
-  // movies too, and are kept in live_ratings. (The catalog's own `ratings` are only used
-  // to sort by popularity, never shown.) The IMDb and Rotten Tomatoes tiles are always
+  // Outside scores come from the live lookup (/api/movies/ratings), for catalog
+  // movies too, and are kept in live_ratings. The catalog's own `ratings` are only
+  // used to sort by popularity, with one exception: when OMDb answered with an IMDb
+  // score but left Rotten Tomatoes out, which it sometimes does for movies that have
+  // one (#138), the catalog's RT score fills in. If OMDb has nothing at all for the
+  // movie, both tiles say "Not available". The IMDb and Rotten Tomatoes tiles are always
   // there: a skeleton while loading, the score or "Not available" once the server
   // answers (even with "none"), and a separate failure state if the lookup failed.
   const scoresKnown = 'live_ratings' in movie
   const live = movie.live_ratings ?? null
   const imdb = live?.imdb ?? null
-  const rt = live?.rt ?? null
+  const rt = live ? (live.rt ?? movie.ratings?.rt ?? null) : null
   // { id, status } when the ratings request failed for this movie (status 503 =
   // the daily OMDb budget is used up). Not remembered: reopening tries again.
   const [ratingsFail, setRatingsFail] = useState(null)

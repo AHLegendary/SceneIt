@@ -65,6 +65,16 @@ describe('a catalog movie', () => {
     expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain('92%')
   })
 
+  it('falls back to the catalog\'s Rotten Tomatoes score when the live lookup has none (#138)', async () => {
+    backend.addOmdbScores(DUNE.imdb_id, { imdb: 8.4, votes: DUNE.ratings.imdb_votes, rt: null })
+    const { user } = await open()
+    const dialog = await dune(user)
+
+    await waitFor(() => expect(settled(dialog, 'Rotten Tomatoes')).toBe(true))
+    expect(stat(dialog, 'IMDb').textContent).toContain('8.4')
+    expect(stat(dialog, 'Rotten Tomatoes').textContent).toContain(`${DUNE.ratings.rt}%`)
+  })
+
   it('links to IMDb and TMDB', async () => {
     const { user } = await open()
     const dialog = await dune(user)
