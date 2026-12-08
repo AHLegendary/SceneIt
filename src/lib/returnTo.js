@@ -3,7 +3,7 @@
 // they were doing, send them to the login page, and pick it up afterwards.
 //
 // Stored in sessionStorage so it survives the login page's own navigation
-// but not a new tab. Shape: { page, action, movieId }, all optional.
+// but not a new tab. Shape: { hash, action, movieId }, all optional.
 
 const KEY = 'sceneit.returnTo'
 

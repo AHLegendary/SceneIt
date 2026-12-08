@@ -16,6 +16,7 @@ import {
   updateComment,
   updateReview,
 } from '../lib/reviews.js'
+import { rememberReturn } from '../lib/returnTo.js'
 import { userHref } from '../lib/route.js'
 import { useUserTiers } from '../lib/useUserTiers.js'
 import './ProfilePage.css'
@@ -26,6 +27,7 @@ const COMMENTS_ERROR = "Couldn't load the comments. Check your connection and tr
 
 // What the "Log in" button does: the login page.
 function toLogin() {
+  rememberReturn({ hash: window.location.hash })
   window.location.hash = '/login'
 }
 

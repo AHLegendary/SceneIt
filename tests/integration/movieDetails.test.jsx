@@ -29,7 +29,8 @@ async function open({ as = alice } = {}) {
 
 // Opens a movie's details from the header search.
 async function showDetails(user, query, name = query) {
-  const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+  const box = within(screen.getByRole('search')).getByRole('combobox', { name: 'Search movies' })
+  await user.clear(box)
   await user.type(box, query)
   await user.click(await screen.findByRole('option', { name: new RegExp(name, 'i') }))
   return screen.findByRole('dialog', { name })
@@ -311,7 +312,7 @@ describe('a movie from live search', () => {
     await within(dialog).findByText('A quokka drives across Australia.')
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
 
-    const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+    const box = within(screen.getByRole('search')).getByRole('combobox', { name: 'Search movies' })
     await user.clear(box)
     await user.type(box, 'Quokka Road')
     await user.click(await screen.findByRole('option', { name: /Quokka Road/ }))
@@ -460,7 +461,7 @@ describe('outside scores for a movie from live search', () => {
     await waitForScores(dialog)
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
 
-    const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+    const box = within(screen.getByRole('search')).getByRole('combobox', { name: 'Search movies' })
     await user.clear(box)
     await user.type(box, 'Scored Film')
     await user.click(await screen.findByRole('option', { name: /Scored Film/ }))
@@ -642,7 +643,7 @@ describe('regression gate: every movie, every entry point', () => {
     backend.addTmdbMovie({ id: 940011, title: 'Ghost Film', year: 2001 })
     const { user } = await open()
     // Search finds it, then TMDb forgets it: the details and scores lookups get a 404.
-    const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+    const box = within(screen.getByRole('search')).getByRole('combobox', { name: 'Search movies' })
     await user.type(box, 'Ghost Film')
     const option = await screen.findByRole('option', { name: /Ghost Film/ })
     backend.tmdb.movies = backend.tmdb.movies.filter((m) => m.id !== 940011)

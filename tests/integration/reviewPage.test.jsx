@@ -178,6 +178,12 @@ describe('who can see a review', () => {
     const prompt = screen.getByText('Log in to join the discussion.').closest('.notice')
     await user.click(within(prompt).getByRole('button', { name: 'Log in' }))
     expect(window.location.hash).toBe('#/login')
+
+    await user.type(await screen.findByLabelText('Email or username'), alice.email)
+    await user.type(screen.getByLabelText('Password'), alice.password)
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Log in', exact: true }))
+    await waitFor(() => expect(window.location.hash).toBe(reviewHash(review)))
+    expect(await screen.findByRole('combobox', { name: 'Add a comment' })).toBeTruthy()
   })
 
   it('does not show a private profile\'s review to someone logged out', async () => {

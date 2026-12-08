@@ -14,6 +14,7 @@ import { useTrailerLookup, useTrailerPlayer } from '../lib/useTrailer.js'
 import { useMyWatchlist } from '../lib/useWatchlist.js'
 import { addToWatchlist, removeFromWatchlist } from '../lib/watchlist.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
+import useScrollLock from '../lib/useScrollLock.js'
 
 // Details panel for one movie, as a glass card over its blurred backdrop:
 // poster on the left; title, facts, your rank, community rank, outside
@@ -29,6 +30,7 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
   const [watchError, setWatchError] = useState(null)
   const titleId = useId()
   const trapRef = useFocusTrap()
+  useScrollLock()
   const closeButton = useRef(null)
   const downOnBackdrop = useRef(false)
   // Bumps when details arrive for a non-catalog movie (the movie object is
@@ -139,11 +141,8 @@ export default function MovieDetails({ movie, signedIn = true, onClose, onRank, 
     closeButton.current?.focus()
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
     }
   }, [onClose])
 

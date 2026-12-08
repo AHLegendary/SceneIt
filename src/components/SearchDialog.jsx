@@ -6,6 +6,7 @@ import { searchMovies as searchTmdb } from '../lib/movies.js'
 import { isUpcoming } from '../lib/releaseDates.js'
 import { useMyList } from '../lib/useMyList.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
+import useScrollLock from '../lib/useScrollLock.js'
 
 const DEBOUNCE_MS = 300
 const LIVE_ERROR = "Live search isn't working right now, so these are only SceneIt's built-in movies."
@@ -21,6 +22,7 @@ export default function SearchDialog({ initialQuery = '', signedIn = true, onClo
   const input = useRef(null)
   const titleId = useId()
   const trapRef = useFocusTrap()
+  useScrollLock()
   // { query, results, error } for the latest finished search
   const [live, setLive] = useState(null)
 
@@ -44,11 +46,9 @@ export default function SearchDialog({ initialQuery = '', signedIn = true, onClo
 
   const done = trimmed && live?.query === trimmed ? live : null
   const searching = Boolean(trimmed) && !done
-  // While a search is running, keep showing the previous results instead of
-  // flashing an empty list.
   // Popular picks skip what's already ranked; search results keep them,
   // marked "Ranked", since the user went looking for that title.
-  const results = !trimmed ? getSuggestions({ exclude: inList }) : done ? done.results : live?.results ?? []
+  const results = !trimmed ? getSuggestions({ exclude: inList }) : done?.results ?? []
   const outOfPicks = !trimmed && results.length === 0
 
   useEffect(() => {
@@ -60,12 +60,8 @@ export default function SearchDialog({ initialQuery = '', signedIn = true, onClo
     // Esc closes the top-most panel only; movie details can sit on top of search.
     const onKey = (e) => e.key === 'Escape' && !document.querySelector('.overlay--top') && onClose()
     window.addEventListener('keydown', onKey)
-    // keep the page behind from scrolling while the dialog is open
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
     }
   }, [onClose])
 

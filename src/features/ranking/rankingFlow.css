@@ -118,7 +118,6 @@
   font-size: clamp(28px, 3.3vw, 46px);
 }
 .cine-icon--trophy { width: auto; height: 1.05em; filter: drop-shadow(0 0 10px rgb(255 196 64 / 0.35)); }
-.cine-rank .compare__head .compare__progress { font-size: clamp(15px, 1.4vw, 20px); margin-top: 6px; }
 .cine-rank .compare__bar { width: min(376px, 70vw); height: 7px; margin-top: 14px; background: rgb(54 74 104 / 0.7); }
 .cine-rank .compare__bar span { background: #2fd4f4; box-shadow: 0 0 12px rgb(47 212 244 / 0.8); }
 
@@ -171,7 +170,14 @@
   font-size: 28px;
   text-transform: uppercase;
 }
-.cine-rank .compare__foot { gap: 28px; }
+.cine-rank .compare__foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  width: min(600px, 100%);
+  gap: 12px;
+}
+.cine-rank .compare__undo { justify-self: end; }
+.cine-rank .compare__foot .ghost--tie { grid-column: 2; }
 .cine-rank .compare__foot .ghost {
   height: 48px;
   padding: 0 22px;
@@ -183,7 +189,7 @@
   border: 1px solid rgb(255 255 255 / 0.3);
 }
 .cine-rank .compare__foot .ghost:hover:not(:disabled) { border-color: rgb(var(--accent-rgb) / 0.8); box-shadow: var(--glow); }
-.cine-rank .compare__keys { font-size: 16px; color: #c7d3e3; }
+.cine-rank .compare__keys { grid-column: 1 / -1; text-align: center; font-size: 16px; color: #c7d3e3; }
 
 /* Pick moment. The old procedural rules in App.css (.pick--burn mask,
    .pick--win ring and drift) are switched off here; the supplied atlases do
@@ -276,21 +282,6 @@
 .cine-rank .placed__num { width: 34px; font-size: 22px; color: #c7d3e3; }
 .cine-rank .placed__list .poster--sm { width: 52px; height: 74px; border-radius: 6px; }
 .cine-rank .placed__name { font-size: 19px; font-weight: 800; }
-.placed__move {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  min-width: 64px;
-  font-size: 21px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-.placed__move img { width: 18px; height: 18px; object-fit: contain; }
-.placed__move--up { color: #3ee08a; }
-.placed__move--down { color: #ff5f6d; }
-.placed__move--same { color: #9aa7ba; }
-.placed__move--new { color: #2fd4f4; font-size: 14px; letter-spacing: 0.08em; }
 .cine-rank .placed__val { min-width: 48px; text-align: right; font-size: 21px; color: #2fd4f4; }
 .cine-rank .placed__scrollhint { font-size: 15px; color: #c7d3e3; margin-top: 6px; }
 .cine-rank .placed__actions { gap: 20px; margin-top: 16px; }
@@ -323,8 +314,6 @@
   .cine-rank .placed__list li { gap: 12px; padding: 6px 8px; min-height: 0; }
   .cine-rank .placed__name { font-size: 15px; }
   .cine-rank .placed__num { width: 24px; font-size: 16px; }
-  .placed__move { min-width: 40px; font-size: 15px; gap: 4px; }
-  .placed__move img { width: 14px; height: 14px; }
   .cine-rank .placed__val { min-width: 32px; font-size: 16px; }
   .cine-rank .placed__actions .btn { height: 48px; padding: 0 22px; font-size: 17px; }
   .cine-rank .reviewstep .poster--md { width: 128px; height: 192px; }
@@ -365,13 +354,6 @@
   .compare__brand { display: block; width: 82px; height: auto; }
   .compare__round { display: block; font-size: 12px; color: #c7d3e3; white-space: nowrap; }
   .compare__round strong { margin-left: 4px; color: #fff; }
-  .cine-rank .compare__head .compare__progress {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .cine-rank .compare__bar { grid-column: 1 / -1; margin: 1px auto 0; width: min(190px, 100%); height: 5px; }
   .cine-rank .duel {
     display: grid;
@@ -399,7 +381,6 @@
   .cine-rank--compare .compare__foot { margin-top: 10px; gap: 10px; }
   .cine-rank .compare__foot .ghost { height: 42px; padding-inline: 13px; font-size: 14px; }
   .cine-rank .compare__keys { display: none; }
-  .cine-rank .compare__foot { flex-wrap: wrap; }
   .cine-rank :is(.pick, .compare__foot) .pick__key { display: none; }
   .cine-rank .pick__title { line-height: 1.3; overflow-wrap: anywhere; }
   .cine-rank .feel__options {
