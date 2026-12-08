@@ -5,6 +5,7 @@ import {
   hasDetails,
   hasRatings,
   pickDetails,
+  keepKnownScores,
   pickRatings,
   pickSimilar,
 } from '../../src/lib/movieDetails.js'
@@ -141,6 +142,35 @@ describe('pickRatings', () => {
   it('keeps a 0% Tomatometer', () => {
     const raw = { ...omdb, Ratings: [{ Source: 'Rotten Tomatoes', Value: '0%' }] }
     expect(pickRatings(raw).rt).toBe(0)
+  })
+})
+
+describe('keepKnownScores (#138)', () => {
+  const old = { imdb: 8.4, imdb_votes: 797737, rt: 92 }
+
+  it('keeps the old Rotten Tomatoes score when the fresh answer leaves it out', () => {
+    expect(keepKnownScores(old, { imdb: 8.5, imdb_votes: 800000, rt: null })).toEqual({ imdb: 8.5, imdb_votes: 800000, rt: 92 })
+  })
+
+  it('keeps the old IMDb score and votes together when the fresh answer has none', () => {
+    expect(keepKnownScores(old, { imdb: null, imdb_votes: null, rt: 90 })).toEqual({ imdb: 8.4, imdb_votes: 797737, rt: 90 })
+  })
+
+  it('prefers fresh scores when there are any', () => {
+    expect(keepKnownScores(old, { imdb: 8.5, imdb_votes: 800000, rt: 91 })).toEqual({ imdb: 8.5, imdb_votes: 800000, rt: 91 })
+  })
+
+  it('returns the fresh answer unchanged when there was no earlier check', () => {
+    const fresh = { imdb: null, imdb_votes: null, rt: null, checked_at: 'x' }
+    expect(keepKnownScores(null, fresh)).toBe(fresh)
+    expect(keepKnownScores(undefined, fresh)).toBe(fresh)
+  })
+
+  it('keeps other fields of the fresh answer and leaves both inputs alone', () => {
+    const fresh = { tmdb_id: 1, imdb: 8.5, imdb_votes: 1, rt: null }
+    const merged = keepKnownScores({ ...old }, fresh)
+    expect(merged).toEqual({ tmdb_id: 1, imdb: 8.5, imdb_votes: 1, rt: 92 })
+    expect(fresh.rt).toBeNull()
   })
 })
 

@@ -17,7 +17,7 @@
 // Then commit the updated movies.json.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
-import { pickRatings } from '../src/lib/movieDetails.js'
+import { keepKnownScores, pickRatings } from '../src/lib/movieDetails.js'
 
 const CATALOG = new URL('../src/data/movies.json', import.meta.url)
 const ENV_FILE = new URL('../.env', import.meta.url)
@@ -78,10 +78,13 @@ for (const movie of movies) {
       break
     }
 
-    movie.ratings = { ...pickRatings(omdb), checked: today }
+    // With --all, a score OMDb leaves out this time keeps its old value (#138).
+    const fresh = pickRatings(omdb)
+    movie.ratings = { ...keepKnownScores(movie.ratings, fresh), checked: today }
     updated += 1
     const { imdb, rt } = movie.ratings
-    console.log(`✓ ${label}: IMDb ${imdb ?? '-'}, RT ${rt === null ? '-' : `${rt}%`}`)
+    const kept = fresh.rt === null && rt !== null ? ' (kept, OMDb left it out)' : ''
+    console.log(`✓ ${label}: IMDb ${imdb ?? '-'}, RT ${rt === null ? '-' : `${rt}%`}${kept}`)
   } catch (err) {
     problems.push(`${label}: ${err.message}`)
   }

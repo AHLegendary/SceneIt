@@ -1,4 +1,4 @@
-import { pickRatings } from '../../../src/lib/movieDetails.js';
+import { keepKnownScores, pickRatings } from '../../../src/lib/movieDetails.js';
 import { omdbFetch } from '../omdb.js';
 import { getAdminClient } from '../supabaseAdmin.js';
 import { tmdbFetch } from '../tmdb.js';
@@ -107,21 +107,14 @@ export default async function handler(req, res) {
       if (!(await claimLookup(db))) throw new BudgetUsedUp("Today's OMDb lookups are used up");
       omdb = await omdbFetch(imdbId);
     }
-    const row = {
+    // A score OMDb gave before but left out this time is kept (#138), as long as
+    // it's still the same IMDb entry.
+    const row = keepKnownScores(cached?.imdb_id === imdbId ? cached : null, {
       tmdb_id: tmdbId,
       imdb_id: imdbId,
       ...pickRatings(omdb),
       checked_at: new Date().toISOString(),
-    };
-    // OMDb dropping a score it gave before is far likelier than the score
-    // disappearing, so keep the old one rather than wiping it (#138).
-    if (cached && cached.imdb_id === imdbId) {
-      if (row.rt === null && cached.rt !== null) row.rt = cached.rt;
-      if (row.imdb === null && cached.imdb !== null) {
-        row.imdb = cached.imdb;
-        row.imdb_votes = cached.imdb_votes;
-      }
-    }
+    });
     // Say why a movie ends up with no scores, so "Not available" can be traced.
     if (!hasScores(row)) {
       const why = !imdbId
