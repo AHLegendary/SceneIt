@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadFriends } from '../../lib/friends.js'
 import { posterUrl } from '../../lib/localStore.js'
 import { blendHref } from '../../lib/route.js'
@@ -34,6 +34,8 @@ export default function BlendsPage({ onRank }) {
   const { friends } = useFriendGroups()
   const rankedCount = useMyList().length
   const [creating, setCreating] = useState(false)
+  const newBlendButton = useRef(null)
+  const restoreCreateFocus = useRef(false)
   const [busyInvite, setBusyInvite] = useState(null)
   // { text, retry } shown after an invite answer fails
   const [flash, setFlash] = useState(null)
@@ -50,6 +52,12 @@ export default function BlendsPage({ onRank }) {
   useEffect(() => {
     loadBlends()
   }, [])
+
+  useEffect(() => {
+    if (creating || !restoreCreateFocus.current) return
+    restoreCreateFocus.current = false
+    newBlendButton.current?.focus()
+  }, [creating])
 
   async function respond(invite, accept) {
     if (busyInvite) return
@@ -82,7 +90,7 @@ export default function BlendsPage({ onRank }) {
             </p>
           </div>
           {canCreate && !creating && (
-            <button type="button" className="mb-btn mb-btn--primary mb-head__new" onClick={() => setCreating(true)}>
+            <button type="button" className="mb-btn mb-btn--primary mb-head__new" ref={newBlendButton} onClick={() => setCreating(true)}>
               <KitIcon name="plus" size={24} />
               New Blend
             </button>
@@ -140,7 +148,10 @@ export default function BlendsPage({ onRank }) {
               maxSelect={BLEND_MAX_MEMBERS - 1}
               submitLabel="Create and invite"
               onSubmit={create}
-              onCancel={() => setCreating(false)}
+              onCancel={() => {
+                restoreCreateFocus.current = true
+                setCreating(false)
+              }}
             />
           </div>
         )}
@@ -174,7 +185,6 @@ export default function BlendsPage({ onRank }) {
             {hasNothingYet && canCreate && !creating && (
               <div className="notice" role="status">
                 <span>No blends yet. Start one and invite up to {BLEND_MAX_MEMBERS - 1} friends.</span>
-                <button type="button" className="btn btn--sm" onClick={() => setCreating(true)}>New Blend</button>
               </div>
             )}
 

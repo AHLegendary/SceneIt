@@ -193,7 +193,7 @@
   font-weight: 700;
 }
 .mb-invite__info { display: flex; flex-direction: column; gap: calc(var(--u) * 8); min-width: 0; }
-.mb-invite__name { font-size: max(17px, calc(var(--u) * 23)); font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-invite__name { font-size: max(17px, calc(var(--u) * 23)); font-weight: 700; overflow-wrap: anywhere; }
 .mb-invite__actions { display: flex; gap: calc(var(--u) * 22); }
 .mb-invite__actions .mb-btn { width: calc(var(--u) * 133); min-width: max-content; }
 
@@ -208,15 +208,13 @@
 .mb-card__meta { display: flex; flex-direction: column; gap: calc(var(--u) * 9); min-width: 0; padding: 0 calc(var(--u) * 16) 0 calc(var(--u) * 18); }
 .mb-card .mb-meta, .mb-hero .mb-meta { flex-wrap: wrap; gap: 4px calc(var(--u) * 10); min-width: 0; }
 .mb-meta__owner { min-width: 0; }
-.mb-ellipsis { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-ellipsis { min-width: 0; overflow-wrap: anywhere; }
 .mb-card__name {
   margin: 0;
   font-size: max(18px, calc(var(--u) * 24.5));
   font-weight: 700;
   letter-spacing: -0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .mb-card__divider,
 .mb-hero__divider {
@@ -351,11 +349,9 @@
 .mb-compat--lg .mb-compat__bar { width: calc(var(--u) * 222); height: max(11px, calc(var(--u) * 16)); }
 .mb-compat--lg .mb-compat__value { font-size: max(18px, calc(var(--u) * 25)); }
 .mb-compat__pop {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 10px);
-  left: -12px;
-  width: min(360px, 86vw);
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 14px 16px;
   border-radius: 14px;
   border: 1px solid rgb(120 200 240 / 0.45);
@@ -504,6 +500,11 @@
 .mb-manage__hint { margin: 0; font-size: 13px; color: var(--mb-muted); }
 .mb-manage__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .mb-manage__list .frow { padding: 8px 10px; }
+.mb :is(.mb-manage__list, .blend-form) .frow__name { overflow-wrap: anywhere; }
+.mb-manage .dialog__close { flex: none; }
+.mb-manage__section { flex-shrink: 0; }
+.mb-confirm .unlocked__title { overflow-wrap: anywhere; }
+.mb-confirm .unlocked__actions { flex-wrap: wrap; }
 .mb-danger-link { color: #ff9aa4; }
 .mb-confirm { width: min(460px, 100%); }
 
@@ -570,16 +571,6 @@
   .mb-hero__actions .mb-btn { flex: 1; height: 44px; }
   .mb-art { opacity: 0.12; }
 }
-@media (max-width: 760px) {
-  .mb .mb-compat__pop {
-    position: relative;
-    inset: auto;
-    width: 100%;
-    max-width: 100%;
-    margin-top: 10px;
-    overflow-wrap: anywhere;
-  }
-}
 
 @media (pointer: coarse) {
   .mb-compat__info { width: 44px; height: 44px; margin: -13px; }
@@ -592,4 +583,4 @@
 
 /* An open compatibility explanation sits above the rows and cards after it. */
 .mb-hero { z-index: 5; }
-.mb-card:has(.mb-compat__pop) { z-index: 5; }
+.mb-card:has(.mb-compat__pop:not([hidden])) { z-index: 5; }

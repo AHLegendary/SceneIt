@@ -183,14 +183,17 @@ export function rowsToRecommendations(rows) {
 
 // Reloads blends and invites. Never throws: a failure puts the store in
 // 'error' so the page can offer a retry.
+let blendLoad = 0
+
 export async function loadBlends() {
   const userId = state.userId
   if (!userId) return
+  const load = ++blendLoad
   const [blends, invites] = await Promise.all([
     supabase.rpc('get_my_blends'),
     supabase.rpc('get_my_blend_invites'),
   ])
-  if (state.userId !== userId) return // logged out or switched users mid-request
+  if (load !== blendLoad || state.userId !== userId) return
   if (blends.error || invites.error) setState({ status: 'error', error: LOAD_ERROR })
   else {
     setState({
@@ -256,13 +259,16 @@ async function authorizedGet(url) {
 }
 
 // Never throws. Keeps the last good summaries on screen while reloading.
+let summaryLoad = 0
+
 export async function loadSummaries() {
   const userId = state.userId
   if (!userId) return
+  const load = ++summaryLoad
   const keep = summaries.userId === userId ? summaries.byId : {}
   setSummaries({ status: 'loading', byId: keep, userId })
   const { data, error } = await authorizedGet('/api/blends/summary')
-  if (state.userId !== userId) return
+  if (load !== summaryLoad || state.userId !== userId) return
   if (error) setSummaries({ status: 'error', byId: keep, userId })
   else setSummaries({ status: 'ready', byId: rowsToSummaries(data?.blends), userId })
 }
