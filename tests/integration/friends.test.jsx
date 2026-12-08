@@ -312,6 +312,30 @@ describe('finding people', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(SEARCH_ERROR)
   })
 
+  it('hides older results as soon as you search for a different name', async () => {
+    const { user } = await open()
+    await user.type(search(), 'bo')
+    await screen.findByRole('list', { name: 'Search results' })
+
+    const gate = backend.hold('rpc:search_users')
+    await user.clear(search())
+    await user.type(search(), 'ca')
+    expect(screen.queryByRole('link', { name: 'bob' })).toBeNull()
+    expect(screen.getByText('Searching…')).toBeTruthy()
+    gate.release()
+    expect(await screen.findByRole('link', { name: 'cara' })).toBeTruthy()
+  })
+
+  it('retries a failed search without changing the username', async () => {
+    backend.failRpc('search_users', 'boom', { times: 1 })
+    const { user } = await open()
+    await user.type(search(), 'bo')
+    await user.click(await screen.findByRole('button', { name: 'Try search again' }))
+
+    expect(await screen.findByRole('link', { name: 'bob' })).toBeTruthy()
+    expect(search().value).toBe('bo')
+  })
+
   it('clears the results when you delete the text', async () => {
     const { user } = await open()
     await user.type(search(), 'bo')

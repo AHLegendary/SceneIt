@@ -324,6 +324,15 @@ describe('editing', () => {
     await waitFor(() => expect(screen.queryByLabelText('Bio')).toBeNull())
   })
 
+  it('moves focus to the editor and restores it when the editor closes', async () => {
+    const { user } = await open()
+    const edit = screen.getByRole('button', { name: 'Edit profile' })
+    await user.click(edit)
+    expect(document.activeElement).toBe(screen.getByRole('form', { name: 'Edit profile' }))
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit profile' }))
+  })
+
   it('shows an error and keeps your edits when saving fails, then lets you retry', async () => {
     backend.failQuery('profiles', 'update', 'boom', { times: 1 })
     const { user } = await open()

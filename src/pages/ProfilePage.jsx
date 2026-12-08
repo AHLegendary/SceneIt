@@ -52,6 +52,15 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
   const rankedIds = useMemo(() => new Set(tiers.flat().map((m) => m.id)), [tiers])
   const { friends, incoming } = useFriendGroups()
   const [editing, setEditing] = useState(false)
+  const editButton = useRef(null)
+  const editForm = useRef(null)
+  const wasEditing = useRef(false)
+
+  useEffect(() => {
+    if (editing) editForm.current?.focus()
+    else if (wasEditing.current) editButton.current?.focus()
+    wasEditing.current = editing
+  }, [editing])
   const [media, setMedia] = useState(null) // { kind, status: 'busy' | 'error', message }
   // The avatar URL is derived from the user id. `images.avatar` is null once
   // the image fails to load (no picture yet), and carries a version to bust
@@ -205,7 +214,7 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
           )}
         </div>
         {status === 'ready' && (
-          <button type="button" className={`btn btn--sm ${editing ? 'btn--ghost' : 'btn--light'}`} onClick={() => { setNotice(''); setEditing((v) => !v) }}>
+          <button type="button" ref={editButton} aria-expanded={editing} aria-controls={editing ? 'profile-edit-form' : undefined} disabled={saving} className={`btn btn--sm ${editing ? 'btn--ghost' : 'btn--light'}`} onClick={() => { setNotice(''); setEditing((v) => !v) }}>
             <Icon name={editing ? 'close' : 'card'} size={16} />
             {editing ? 'Close' : 'Edit profile'}
           </button>
@@ -283,7 +292,7 @@ export default function ProfilePage({ account, onOpen, onNavigate, onRank }) {
         )}
 
         {editing && (
-        <form className="profile__form" onSubmit={handleSubmit} noValidate>
+        <form id="profile-edit-form" ref={editForm} tabIndex={-1} aria-label="Edit profile" className="profile__form" onSubmit={handleSubmit} noValidate>
           {formError && (
             <div className="profile__alert" role="alert">
               {formError}

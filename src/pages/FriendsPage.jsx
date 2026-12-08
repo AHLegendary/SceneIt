@@ -151,6 +151,7 @@ function AddFriend({ list, rowState, onSend, onAccept }) {
   const [query, setQuery] = useState('')
   // { query, users, error } for the latest finished search
   const [result, setResult] = useState(null)
+  const [attempt, setAttempt] = useState(0)
   const q = query.trim()
 
   useEffect(() => {
@@ -158,18 +159,17 @@ function AddFriend({ list, rowState, onSend, onAccept }) {
     let current = true
     const timer = setTimeout(() => {
       searchUsers(q).then(
-        (users) => current && setResult({ query: q, users, error: null }),
-        (e) => current && setResult({ query: q, users: [], error: e.message }),
+        (users) => current && setResult({ query: q, attempt, users, error: null }),
+        (e) => current && setResult({ query: q, attempt, users: [], error: e.message }),
       )
     }, SEARCH_DELAY_MS)
     return () => {
       current = false
       clearTimeout(timer)
     }
-  }, [q])
+  }, [q, attempt])
 
-  const shown = q.length >= 2 ? result : null
-  const stale = shown && shown.query !== q
+  const shown = q.length >= 2 && result?.query === q && result?.attempt === attempt ? result : null
 
   return (
     <div className="friends__add">
@@ -188,13 +188,18 @@ function AddFriend({ list, rowState, onSend, onAccept }) {
       </label>
 
       {q.length === 1 && <p className="friends__hint">Keep typing, at least 2 characters.</p>}
-      {q.length >= 2 && !shown && <p className="friends__hint">Searching…</p>}
-      {shown?.error && <p className="friends__hint friends__hint--error" role="alert">{shown.error}</p>}
-      {shown && !shown.error && shown.users.length === 0 && !stale && (
+      {q.length >= 2 && !shown && <p className="friends__hint" role="status">Searching…</p>}
+      {shown?.error && (
+        <div className="friends__hint friends__hint--error">
+          <span role="alert">{shown.error}</span>{' '}
+          <button type="button" className="row__btn" onClick={() => setAttempt((n) => n + 1)}>Try search again</button>
+        </div>
+      )}
+      {shown && !shown.error && shown.users.length === 0 && (
         <p className="friends__hint">No one with a username starting with “{q}”.</p>
       )}
       {shown && shown.users.length > 0 && (
-        <ul className={`board friends__list${stale ? ' is-stale' : ''}`} aria-label="Search results">
+        <ul className="board friends__list" aria-label="Search results">
           {shown.users.map((user) => {
             const relation = relationTo(list, user.id)
             const busy = !!rowState[user.id]

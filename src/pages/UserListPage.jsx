@@ -94,7 +94,7 @@ export default function UserListPage({ username, account, onOpen, watchlist = fa
         <div className="uprofile">
           <span className="uprofile__tag">Private profile</span>
           <p>This list is private. Add them as a friend to see their list.</p>
-          <FriendAction user={view.user} relation={relation} ready={friendsReady} />
+          <FriendAction key={view.user.id} user={view.user} relation={relation} ready={friendsReady} />
         </div>
       </section>
     )

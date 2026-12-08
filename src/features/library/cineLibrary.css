@@ -223,13 +223,33 @@
   padding: 0 26px;
   box-shadow: 0 0 22px rgb(var(--accent-rgb) / 0.55);
 }
-.cine-mylist .seg {
-  background: rgb(4 18 30 / 0.88);
-  border-color: rgb(102 209 255 / 0.3);
+.cine-mylist .listfilter .seg {
   flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
 }
-.cine-mylist .seg__opt { border: 1px solid rgb(255 255 255 / 0.12); }
-.cine-mylist .seg__opt.is-active { border-color: transparent; }
+.cine-mylist .listfilter .seg__opt {
+  border: 1px solid rgb(102 209 255 / 0.28);
+  border-radius: 10px;
+  min-height: 44px;
+  height: auto;
+  padding: 8px 14px;
+  white-space: normal;
+}
+.cine-mylist .listfilter .seg__opt.is-active {
+  border-color: var(--accent);
+  box-shadow: none;
+}
+.cine-mylist .listfilter__range:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .cine-mylist .listfilter__results { animation: my-list-filter-in 180ms ease-out; }
+  @keyframes my-list-filter-in {
+    from { opacity: 0.55; }
+    to { opacity: 1; }
+  }
+}
 /* The glowing list. */
 .cine-mylist .board {
   padding: 12px 10px;
