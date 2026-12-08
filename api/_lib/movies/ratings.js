@@ -15,8 +15,11 @@ import { tmdbFetch } from '../tmdb.js';
 // (the same shape as `ratings` in src/data/movies.json) or null when no scores exist.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const KEEP_SCORES_DAYS = 14; // scores change slowly
-const RETRY_EMPTY_DAYS = 2; // nothing found yet: look again sooner
+const KEEP_SCORES_DAYS = 14; // both scores found: they change slowly
+// A score is missing: look again sooner. OMDb sometimes leaves Rotten Tomatoes
+// out of an answer for a movie that does have a score (#138), so a gap is not
+// taken as final.
+const RETRY_MISSING_DAYS = 2;
 // OMDb's free key allows 1,000 requests a day. Stop short of that, so the key
 // is never locked out and the daily scripts (npm run ratings) still have room.
 const DAILY_BUDGET = 900;
@@ -37,18 +40,20 @@ async function claimLookup(db) {
 }
 
 const hasScores = (row) => row.imdb !== null || row.rt !== null;
+const hasAllScores = (row) => row.imdb !== null && row.rt !== null;
 
 function isFresh(row, now) {
-  const days = hasScores(row) ? KEEP_SCORES_DAYS : RETRY_EMPTY_DAYS;
+  const days = hasAllScores(row) ? KEEP_SCORES_DAYS : RETRY_MISSING_DAYS;
   return now - new Date(row.checked_at).getTime() < days * DAY_MS;
 }
 
 function send(res, row) {
   const found = hasScores(row);
-  // Let Vercel's CDN keep the answer too.
+  // Let Vercel's CDN keep the answer too, briefly when a score is missing so a
+  // later lookup that finds it isn't hidden behind the CDN for a week.
   res.setHeader?.(
     'Cache-Control',
-    found ? 'public, s-maxage=86400, stale-while-revalidate=604800' : 'public, s-maxage=3600',
+    hasAllScores(row) ? 'public, s-maxage=86400, stale-while-revalidate=604800' : 'public, s-maxage=3600',
   );
   return res.status(200).json({
     imdb_id: row.imdb_id ?? null,
@@ -108,6 +113,15 @@ export default async function handler(req, res) {
       ...pickRatings(omdb),
       checked_at: new Date().toISOString(),
     };
+    // OMDb dropping a score it gave before is far likelier than the score
+    // disappearing, so keep the old one rather than wiping it (#138).
+    if (cached && cached.imdb_id === imdbId) {
+      if (row.rt === null && cached.rt !== null) row.rt = cached.rt;
+      if (row.imdb === null && cached.imdb !== null) {
+        row.imdb = cached.imdb;
+        row.imdb_votes = cached.imdb_votes;
+      }
+    }
     // Say why a movie ends up with no scores, so "Not available" can be traced.
     if (!hasScores(row)) {
       const why = !imdbId
@@ -116,6 +130,8 @@ export default async function handler(req, res) {
           ? `OMDb doesn't know ${imdbId}`
           : `OMDb answered but nothing was read from it (imdbRating=${omdb.imdbRating}; Ratings=${JSON.stringify(omdb.Ratings)})`;
       console.warn(`No scores for TMDb ${tmdbId}: ${why}`);
+    } else if (row.rt === null) {
+      console.warn(`No Rotten Tomatoes score for TMDb ${tmdbId} (${imdbId}): Ratings=${JSON.stringify(omdb?.Ratings)}`);
     }
 
     if (db) {

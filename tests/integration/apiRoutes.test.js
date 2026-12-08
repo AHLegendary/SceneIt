@@ -646,6 +646,33 @@ describe('GET /api/movies/ratings?id=', () => {
       expect(omdbCalls()).toHaveLength(0)
     })
 
+    it('looks again after two days when only the Rotten Tomatoes score was missing (#138)', async () => {
+      seed({ rt: null, checked_at: backend.daysAgo(1) })
+      expect((await answer(await get())).body.ratings).toMatchObject({ imdb: 7, rt: null })
+      expect(omdbCalls()).toHaveLength(0)
+
+      backend.movie_ratings[0].checked_at = backend.daysAgo(3)
+      expect((await answer(await get())).body.ratings).toMatchObject({ imdb: 8.1, rt: 91 })
+      expect(omdbCalls()).toHaveLength(1)
+      expect(cached().rt).toBe(91)
+    })
+
+    it('keeps the old Rotten Tomatoes score when OMDb leaves it out of a later answer (#138)', async () => {
+      seed({ checked_at: backend.daysAgo(15) })
+      backend.addOmdbScores('tt9840010', { imdb: 8.1, votes: 1234567, rt: null })
+      const { body } = await answer(await get())
+
+      expect(omdbCalls()).toHaveLength(1)
+      expect(body.ratings).toMatchObject({ imdb: 8.1, rt: 70 })
+      expect(cached()).toMatchObject({ imdb: 8.1, rt: 70 })
+    })
+
+    it('keeps an answer missing a score only briefly at the CDN (#138)', async () => {
+      backend.addOmdbScores('tt9840010', { imdb: 6.4, votes: 900, rt: null })
+      const res = await get()
+      expect(res.headers.get('cache-control')).toBe('public, s-maxage=3600')
+    })
+
     it('looks again sooner (after two days) when nothing was found last time', async () => {
       seed({ imdb: null, imdb_votes: null, rt: null, checked_at: backend.daysAgo(1) })
       expect((await answer(await get())).body.ratings).toBeNull()
