@@ -39,6 +39,7 @@ test('search box accepts text and can be cleared', async ({ page }) => {
   const box = page.getByRole('combobox', { name: 'Search movies' }).or(page.getByLabel('Search movies'))
   await box.first().fill('inception')
   await expect(box.first()).toHaveValue('inception')
+  await expect(page.getByText('No movies match “inception”.')).toBeVisible()
   await page.getByRole('button', { name: 'Clear search' }).click()
   await expect(box.first()).toHaveValue('')
 })

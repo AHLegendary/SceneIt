@@ -8,7 +8,7 @@ const tmdbId = (id) => MOVIES.find((m) => m.id === id).tmdb_id
 
 const SAVE_ERROR = "Couldn't save your ranking. Check your connection and try again."
 const REMOVE_ERROR = "Couldn't remove that movie. Check your connection and try again."
-const SESSION_ERROR = 'Your login session has expired. Log in again and your ranking will be saved.'
+const SESSION_ERROR = 'Your login session has expired. Log in again to retry.'
 
 let backend
 let alice
@@ -444,6 +444,19 @@ describe('comparing head to head', () => {
     expect(await screen.findByRole('heading', { name: `How did you feel about ${title(B)}?` })).toBeTruthy()
   })
 
+  it('uses Space to activate the focused Back button without recording a tie', async () => {
+    const { user } = await open()
+    await user.click(await screen.findByRole('button', { name: 'Rank a movie' }))
+    await startRanking(user, B)
+    await feeling(user, 'Loved it')
+
+    screen.getByRole('button', { name: 'Back' }).focus()
+    await user.keyboard(' ')
+
+    expect(await screen.findByRole('heading', { name: `How did you feel about ${title(B)}?` })).toBeTruthy()
+    expect(backend.listOf(alice)).toEqual([[A]])
+  })
+
   it('lets you undo an answer when there are several comparisons', async () => {
     backend.seedList(alice, ids(6).slice(1))
     const { user } = await open()
@@ -607,6 +620,9 @@ describe('after ranking', () => {
     await feeling(user, 'Loved it')
 
     expect((await screen.findByRole('status')).textContent).toBe('Saving…')
+    expect(screen.getByRole('button', { name: 'Saving ranking' }).disabled).toBe(true)
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('heading', { name: 'Saving your ranking' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'See my list' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Rank another' })).toBeNull()

@@ -10,7 +10,7 @@ const SERVER_ERROR = 'Something went wrong on our end. Try again in a moment, or
 const DEV_API_MISSING =
   'Username login needs the API server. Log in with your email, or run the app with "npx vercel dev".'
 
-export default function LoginPage({ initialMode = 'login', onSuccess }) {
+export default function LoginPage({ initialMode = 'login', onSuccess, onExit }) {
   const [mode, setMode] = useState(initialMode) // 'login' | 'signup'
   const [username, setUsername] = useState('')
   const [identifier, setIdentifier] = useState('') // email or username, login only
@@ -106,7 +106,9 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
     if (!data.session) {
       setNotice('Account created. Check your email for a link to confirm it, then log in.')
       setMode('login')
+      setIdentifier(email.trim())
       setPassword('')
+      setShowPassword(false)
       return
     }
     onSuccess?.(data.session)
@@ -114,6 +116,7 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (submitting) return
     setFormError('')
     setNotice('')
 
@@ -136,7 +139,13 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
   return (
     <section className="page login-page">
       <div className="login">
-        <div className="login-brand"><Logo size={44} /></div>
+        <div className="login-brand">
+          <a className="login-back" href="#/home" onClick={onExit}>
+            <Icon name="arrow" size={18} />
+            Back to Home
+          </a>
+          <Logo size={44} onClick={onExit} />
+        </div>
         <section className="login-panel">
           <Icon name="clapper" className="login-panel__mark" size={76} />
           <h1 className="login-title" aria-label={isSignUp ? undefined : 'Log in to SceneIt'}>
@@ -270,21 +279,20 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
             </button>
           </form>
 
-          <p className="login-switch">
+          <button
+            type="button"
+            className="login-switch"
+            aria-label={isSignUp ? 'Log in' : 'Create an account'}
+            onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
+            disabled={submitting}
+          >
             <Icon name="people" className="login-switch__icon" size={26} />
             <span>
-              <span className="login-switch__prompt">{isSignUp ? 'Already have an account? ' : 'New to SceneIt? '}</span>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
-                disabled={submitting}
-              >
-                {isSignUp ? 'Log in' : 'Create an account'}
-              </button>
+              <span className="login-switch__prompt">{isSignUp ? 'Already have an account?' : 'New to SceneIt?'}</span>
+              <span>{isSignUp ? 'Log in' : 'Create an account'}</span>
             </span>
             <Icon name="chevron" className="login-switch__chevron" size={18} />
-          </p>
+          </button>
         </section>
       </div>
     </section>

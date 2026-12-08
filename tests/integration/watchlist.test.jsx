@@ -22,7 +22,7 @@ async function open(hash, as = alice) {
 }
 
 async function dune(user) {
-  const box = within(screen.getByRole('search')).getByRole('searchbox', { name: 'Search movies' })
+  const box = within(screen.getByRole('search')).getByRole('combobox', { name: 'Search movies' })
   await user.type(box, 'Dune: Part Two')
   await user.click(await screen.findByRole('option', { name: /Dune: Part Two/i }))
   return screen.findByRole('dialog', { name: 'Dune: Part Two' })

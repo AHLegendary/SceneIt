@@ -20,7 +20,7 @@ export const LOAD_ERROR = "Couldn't load your list. Check your connection and tr
 export const SAVE_ERROR = "Couldn't save your ranking. Check your connection and try again."
 export const REMOVE_ERROR = "Couldn't remove that movie. Check your connection and try again."
 export const SIGN_OUT_ERROR = "Couldn't log you out. Try again."
-export const SESSION_ERROR = 'Your login session has expired. Log in again and your ranking will be saved.'
+export const SESSION_ERROR = 'Your login session has expired. Log in again to retry.'
 
 // TMDb ids known to be in the `movies` table: the seeded catalog, plus
 // anything we've loaded from or saved to the database this session.

@@ -103,6 +103,29 @@ describe('logging in with an email', () => {
     expect(backend.callsTo('auth:signInWithPassword')[0].args.email).toBe('alice@example.com')
   })
 
+  it('returns to the exact leaderboard tab after signing in from the header', async () => {
+    const { user } = await open({ hash: '#/community/leaderboard' })
+    await ready({ loggedIn: false })
+    await user.click(nav().getByRole('button', { name: 'Log in' }))
+    await submitLogin(user, 'alice@example.com', 'correct-horse')
+    await waitFor(() => expect(window.location.hash).toBe('#/community/leaderboard'))
+    expect(await screen.findByRole('heading', { level: 1, name: /leaderboard/i })).toBeTruthy()
+  })
+
+  it('clears the previous account prompt when the visitor goes back to Home', async () => {
+    const { user } = await open({ hash: '#/my-list' })
+    await screen.findByRole('heading', { name: 'Log in to start ranking' })
+    await user.click(promptLogin())
+    await user.click(await screen.findByRole('link', { name: 'Back to Home' }))
+    expect(await screen.findByRole('heading', { name: 'Welcome to SceneIt' })).toBeTruthy()
+
+    await goTo('#/login')
+    await screen.findByRole('heading', { name: 'Log in to SceneIt' })
+    await submitLogin(user, 'alice@example.com', 'correct-horse')
+    await ready({ loggedIn: true })
+    expect(window.location.hash).toBe('#/home')
+  })
+
   it('trims spaces around the email', async () => {
     const { user } = await open({ hash: '#/login' })
     await screen.findByRole('heading', { name: 'Log in to SceneIt' })
@@ -464,7 +487,7 @@ describe('switching between log in and sign up', () => {
     expect(screen.queryByText('Enter your password.')).toBeNull()
     expect(screen.getByLabelText('Password').value).toBe('')
 
-    await user.click(within(screen.getByText(/already have an account/i).parentElement).getByRole('button', { name: 'Log in' }))
+    await user.click(within(screen.getByRole('main')).getByRole('button', { name: 'Log in' }))
     expect(await screen.findByRole('heading', { name: 'Log in to SceneIt' })).toBeTruthy()
   })
 })

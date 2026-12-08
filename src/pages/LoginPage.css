@@ -95,7 +95,30 @@
   padding: max(20px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
   background: radial-gradient(ellipse at 50% 26%, #102b42 0%, #081424 50%, #050d18 100%);
 }
-.login-brand { display: flex; justify-content: center; padding-bottom: 8px; }
+.login-brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.login-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #102538;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.login-back .icon { transform: rotate(180deg); }
+.login-back:hover, .login-switch:hover:not(:disabled) { border-color: var(--accent); }
+.login-page :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .login-page .login-panel {
   padding: 18px clamp(16px, 5vw, 24px) 24px;
   border: 1px solid #174664;
@@ -122,21 +145,22 @@
 .login-page .login-field input { padding-left: 48px; background: #112337; }
 .login-page .password-wrap input { padding-right: 54px; }
 .password-toggle__icon { display: block; }
-.login-page .password-toggle { display: grid; place-items: center; width: 44px; right: 0; }
+.login-page .password-toggle { display: grid; place-items: center; width: 44px; height: 44px; right: 0; }
 
 .login-page .login-submit {
   display: flex; align-items: center; justify-content: center; gap: 10px;
   background: linear-gradient(180deg, #61e4fb, #0ac3e8); box-shadow: 0 0 18px rgb(41 211 246 / .42);
 }
 .login-submit__icon { display: block; }
-.login-page p.login-switch {
+.login-page .login-switch {
   display: flex; align-items: center; gap: 12px; margin-top: 26px; padding: 10px 12px;
+  width: 100%; min-height: 44px; text-align: left;
   border: 1px solid var(--line-2); border-radius: 13px; background: #102538;
 }
 .login-switch__icon, .login-switch__chevron { display: block; flex: none; color: var(--accent); }
 .login-switch__prompt { display: block; font-weight: 750; color: var(--ink); }
 .login-switch__chevron { margin-left: auto; }
-.login-page p.login-switch .link-button { text-decoration: none; color: var(--ink-2); min-height: 24px; }
+.login-switch:disabled { opacity: 0.6; }
 
 @media (min-width: 761px) {
   .app--auth .login-page {

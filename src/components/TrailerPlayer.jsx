@@ -4,6 +4,7 @@ import Icon from './Icon.jsx'
 import { EMBED_ORIGIN, embedErrorMessage, embedUrl, watchUrl } from '../lib/trailerPick.js'
 import { TrailerContext } from '../lib/useTrailer.js'
 import useFocusTrap from '../lib/useFocusTrap.js'
+import useScrollLock from '../lib/useScrollLock.js'
 import './trailer.css'
 
 // Trailer playback. One <TrailerProvider> near the top of the app owns the
@@ -75,6 +76,7 @@ function placement(anchor) {
 function TrailerOverlay({ movie, trailer, anchor, returnFocus, onClose }) {
   const titleId = useId()
   const trapRef = useFocusTrap()
+  useScrollLock()
   const closeButton = useRef(null)
   const frame = useRef(null)
   const downOnBackdrop = useRef(false)
@@ -105,11 +107,8 @@ function TrailerOverlay({ movie, trailer, anchor, returnFocus, onClose }) {
       onClose()
     }
     window.addEventListener('keydown', onKey, true)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     return () => {
       window.removeEventListener('keydown', onKey, true)
-      document.body.style.overflow = prev
       const target = returnFocus?.isConnected ? returnFocus : null
       target?.focus({ preventScroll: true })
     }

@@ -13,9 +13,14 @@ async function getJson(url, options) {
   return body;
 }
 
+function requireList(value) {
+  if (!Array.isArray(value)) throw new Error('Search returned an unexpected response.');
+  return value;
+}
+
 export async function searchMovies(query) {
   const { results } = await getJson(`/api/movies/search?q=${encodeURIComponent(query)}`);
-  return results;
+  return requireList(results);
 }
 
 // This week's most popular movies on TMDb (through our API), in the
@@ -89,11 +94,11 @@ export async function saveMovie(tmdbId, accessToken) {
 // Actors whose name matches the query: [{ id, name, profile_path }].
 export async function searchPeople(query) {
   const { people } = await getJson(`/api/movies/actors?q=${encodeURIComponent(query)}`);
-  return people;
+  return requireList(people);
 }
 
 // An actor's movies, most popular first, in the `movies` table shape.
 export async function getPersonMovies(personId) {
   const { results } = await getJson(`/api/movies/actors?id=${encodeURIComponent(personId)}`);
-  return results;
+  return requireList(results);
 }

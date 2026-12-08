@@ -5,6 +5,7 @@ import Watchlist from '../components/Watchlist.jsx'
 import { listRows } from '../features/ranking/listRows.js'
 import { scoreTiers } from '../features/ranking/scores.js'
 import { userHref } from '../lib/route.js'
+import { rememberReturn } from '../lib/returnTo.js'
 import { useProfileLookup } from '../lib/useProfileLookup.js'
 import { useUserTiers } from '../lib/useUserTiers.js'
 import { useUserWatchlist } from '../lib/useWatchlist.js'
@@ -79,7 +80,10 @@ export default function UserListPage({ username, account, onOpen, watchlist = fa
           <p className="uprofile__muted">
             This list is private, or the user doesn't exist. Log in to find out and to add friends.
           </p>
-          <button type="button" className="btn" onClick={() => (window.location.hash = '/login')}>
+          <button type="button" className="btn" onClick={() => {
+            rememberReturn({ hash: window.location.hash })
+            window.location.hash = '/login'
+          }}>
             Log in
           </button>
         </div>

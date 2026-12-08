@@ -55,6 +55,7 @@ function App() {
   const signedIn = account.status === 'ready'
   const [route, setRoute] = useState(() => parseHash(window.location.hash))
   const page = route.page
+  const resumeAfterLogin = useRef(null)
   // null | { mode: 'rank', query }
   const [search, setSearch] = useState(null)
   const closeSearch = useCallback(() => setSearch(null), [])
@@ -81,22 +82,30 @@ function App() {
   }, [userId, rankedCount])
   const closeRecsUnlocked = useCallback(() => setRecsUnlocked(false), [])
 
-  // Runs `go` now if logged in; otherwise remembers what the user wanted and
-  // sends them to log in, so the login page can bring them back to it.
+  function openAuth(mode, intent = {}) {
+    if (page !== 'login' && page !== 'signup') {
+      rememberReturn({ hash: window.location.hash || '#/home', ...intent })
+    }
+    navigate(mode)
+  }
+
+  function leaveAuth(event) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    takeReturn()
+    window.location.replace('#/home')
+  }
+
+  // Resume the exact page and requested action after signing in.
   function requireAccount(intent, go) {
     if (signedIn) return go()
-    rememberReturn(intent)
-    setSearch(null)
-    setDetailsId(null)
-    navigate('login')
+    openAuth('login', intent)
     return undefined
   }
 
   const openRankSearch = () => requireAccount({ action: 'rank' }, () => setSearch({ mode: 'rank', query: '' }))
 
-  // Bookmarking an upcoming movie needs an account: log in, then come back
-  // to this page with the movie's details open.
-  const signInToBookmark = (movie) => requireAccount({ page, action: 'details', movieId: movie.id }, () => {})
+  const signInToBookmark = (movie) => requireAccount({ action: 'details', movieId: movie.id }, () => {})
 
   // Picking a movie in search starts the head-to-head flow for it. A movie
   // that isn't out yet can't be ranked: its details (release date, bookmark)
@@ -134,7 +143,19 @@ function App() {
   useEffect(() => {
     const onHash = () => {
       onNavigate()
-      setRoute(parseHash(window.location.hash))
+      const next = parseHash(window.location.hash)
+      setRoute(next)
+      if (next.page === 'login' || next.page === 'signup') {
+        setSearch(null)
+        setDetailsId(null)
+        setRanking(null)
+        setRecsUnlocked(false)
+      }
+      const pending = resumeAfterLogin.current
+      resumeAfterLogin.current = null
+      if (pending?.hash !== window.location.hash) return
+      if (pending.action === 'rank') setSearch({ mode: 'rank', query: '' })
+      else if (pending.action === 'details' && pending.movieId && getMovie(pending.movieId)) setDetailsId(pending.movieId)
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -145,14 +166,13 @@ function App() {
   useEffect(() => {
     if (!signedIn || (page !== 'login' && page !== 'signup')) return
     const intent = takeReturn() ?? {}
-    navigate(intent.page ?? 'home')
-    // Reopen the remembered dialog once the new page is showing. Don't clear
-    // this timer in a cleanup: the navigate() above changes `page`, which
-    // re-runs this effect and would cancel the timer before it fires.
-    setTimeout(() => {
-      if (intent.action === 'rank') setSearch({ mode: 'rank', query: '' })
-      else if (intent.action === 'details' && intent.movieId && getMovie(intent.movieId)) setDetailsId(intent.movieId)
-    }, 0)
+    const hash = typeof intent.hash === 'string' && intent.hash.startsWith('#/')
+      ? intent.hash
+      : `#/${intent.page ?? 'home'}`
+    const destination = ['login', 'signup'].includes(parseHash(hash).page) ? '#/home' : hash
+    resumeAfterLogin.current = { ...intent, hash: destination }
+    // Replace the login entry so Back doesn't land on a completed form.
+    window.location.replace(destination)
   }, [signedIn, page])
 
   const needsAccount = !PUBLIC_PAGES.has(page)
@@ -168,19 +188,19 @@ function App() {
         onNavigate={navigate}
         onOpen={openDetails}
         onRank={openRankSearch}
-        onLogin={() => navigate('login')}
-        onSignUp={() => navigate('signup')}
+        onLogin={() => openAuth('login')}
+        onSignUp={() => openAuth('signup')}
       />
       <main className="main">
         <Suspense fallback={<PageStatus>Loading page…</PageStatus>}>
         {needsAccount && account.status === 'loading' ? (
           <PageStatus>Loading your account…</PageStatus>
         ) : needsAccount && account.status === 'signed-out' ? (
-          <SignInPrompt {...(page === 'blends' || page === 'blend' ? BLEND_SIGN_IN : {})} onLogin={() => { rememberReturn({ page }); navigate('login') }} onSignUp={() => { rememberReturn({ page }); navigate('signup') }} />
+          <SignInPrompt {...(page === 'blends' || page === 'blend' ? BLEND_SIGN_IN : {})} onLogin={() => openAuth('login')} onSignUp={() => openAuth('signup')} />
         ) : needsAccount && account.status === 'error' ? (
           <PageStatus error onRetry={loadMyList}>{account.error}</PageStatus>
         ) : loginPage ? (
-          <LoginPage key={page} initialMode={page === 'signup' ? 'signup' : 'login'} />
+          <LoginPage key={page} initialMode={page === 'signup' ? 'signup' : 'login'} onExit={leaveAuth} />
         ) : page === 'profile' ? (
           <ProfilePage account={account} onOpen={openDetails} onNavigate={navigate} onRank={startRanking} />
         ) : page === 'user' ? (
@@ -246,6 +266,7 @@ function App() {
           key={`${ranking.movie.id}-${ranking.rerank}`}
           movie={ranking.movie}
           rerank={ranking.rerank}
+          onSignIn={() => openAuth('login', { action: 'details', movieId: ranking.movie.id })}
           onClose={() => setRanking(null)}
           onRankAnother={ranking.rerank ? undefined : () => finishRanking({ next: 'search' })}
           onSeeList={() => finishRanking({ next: 'list' })}

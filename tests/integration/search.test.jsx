@@ -23,7 +23,7 @@ async function open({ as = alice, hash = '#/home' } = {}) {
   return app
 }
 const bar = () => within(screen.getByRole('search'))
-const box = () => bar().getByRole('searchbox', { name: 'Search movies' })
+const box = () => bar().getByRole('combobox', { name: 'Search movies' })
 const options = () => within(screen.getByRole('listbox', { name: 'Search results' })).queryAllByRole('option')
 const optionTitles = () => options().map((o) => o.querySelector('.sbar__title').textContent)
 
@@ -391,6 +391,22 @@ describe('the Rank a movie dialog', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Zebra Crossing' })).toBeNull())
     expect(screen.getByRole('dialog', { name: 'Rank a movie' })).toBeTruthy()
+  })
+
+  it('restores page scrolling after ranking from details opened from search', async () => {
+    const { user } = await open()
+    const dialog = await openDialog(user)
+    await user.type(within(dialog).getByRole('searchbox'), 'zebra crossing')
+    await user.click(await within(dialog).findByRole('button', { name: 'Zebra Crossing' }))
+    const details = await screen.findByRole('dialog', { name: 'Zebra Crossing' })
+
+    await user.click(within(details).getByRole('button', { name: 'Rank it' }))
+    const ranking = await screen.findByRole('dialog', { name: /How did you feel about Zebra Crossing/ })
+    expect(document.body.style.overflow).toBe('hidden')
+    await user.click(within(ranking).getByRole('button', { name: 'Close without saving' }))
+
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
   })
 
   it.each([

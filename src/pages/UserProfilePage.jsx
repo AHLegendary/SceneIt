@@ -8,6 +8,7 @@ import WatchedWithFriends from '../components/WatchedWithFriends.jsx'
 import { ArtIcon, CineStage } from '../features/library/CineStage.jsx'
 import { useWatchedWithFriends } from '../lib/mentions.js'
 import { userListHref, userWatchlistHref } from '../lib/route.js'
+import { rememberReturn } from '../lib/returnTo.js'
 import { profileImageUrl } from '../lib/profileMedia.js'
 import { useProfileLookup } from '../lib/useProfileLookup.js'
 import { useUserTiers } from '../lib/useUserTiers.js'
@@ -22,6 +23,11 @@ const LOAD_ERROR = "Couldn't load this profile. Check your connection and try ag
 //   private, logged out         -> can't tell it apart from a missing user
 // `watchedWith` (a TMDb id, from #/u/<name>/watched-with/<id>) scrolls to that
 // movie in their "Watched with friends" row and flashes it.
+function logIn() {
+  rememberReturn({ hash: window.location.hash })
+  window.location.hash = '/login'
+}
+
 export default function UserProfilePage({ username, account, onOpen, watchedWith = null }) {
   const { view, relation, friendsReady, signedIn, retry } = useProfileLookup(username, account, '/profile')
   const list = useUserTiers(view.kind === 'profile' ? view.profile.id : null)
@@ -71,7 +77,7 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
           {profile && (signedIn ? (
             <FriendAction key={profile.id} user={profile} relation={relation} ready={friendsReady} />
           ) : (
-            <button type="button" className="btn btn--sm btn--light" onClick={() => (window.location.hash = '/login')}>
+            <button type="button" className="btn btn--sm btn--light" onClick={logIn}>
               Log in to add friends
             </button>
           ))}
@@ -127,7 +133,7 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
             <p className="uprofile__muted">
               This profile is private, or the user doesn't exist. Log in to find out and to add friends.
             </p>
-            <button type="button" className="btn" onClick={() => (window.location.hash = '/login')}>
+            <button type="button" className="btn" onClick={logIn}>
               Log in
             </button>
           </div>

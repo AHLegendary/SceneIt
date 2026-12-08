@@ -6,6 +6,7 @@ import Segmented from './Segmented.jsx'
 import { setReviewLike } from '../lib/likes.js'
 import { useNavMemory } from '../lib/navMemory.js'
 import { FEED_MAX, FEED_PAGE, fetchReviewFeed } from '../lib/reviewFeed.js'
+import { rememberReturn } from '../lib/returnTo.js'
 import { reviewHref, userHref } from '../lib/route.js'
 import { useNearBottom } from '../lib/useNearBottom.js'
 
@@ -135,6 +136,7 @@ export default function ReviewsFeed({ account, onOpen }) {
     })
   }, [])
   const toLogin = () => {
+    rememberReturn({ hash: window.location.hash })
     window.location.hash = '/login'
   }
 

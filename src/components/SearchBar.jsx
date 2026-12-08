@@ -65,7 +65,7 @@ export default function SearchBar({ onOpen }) {
   useEffect(() => {
     if (!open) return undefined
     const onKey = (e) => e.key === 'Escape' && close()
-    const onDown = (e) => wrap.current && !wrap.current.contains(e.target) && setOpen(false)
+    const onDown = (e) => wrap.current && !wrap.current.contains(e.target) && close()
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onDown)
     return () => {
@@ -88,7 +88,7 @@ export default function SearchBar({ onOpen }) {
   const done = q && live?.query === q ? live : null
   const doneCredits = person && credits?.id === person.id ? credits : null
   const searching = person ? !doneCredits : Boolean(q) && !done
-  const base = person ? doneCredits?.results ?? [] : q ? (done ? done.results : live?.results ?? []) : genre ? getCatalog() : []
+  const base = person ? doneCredits?.results ?? [] : q ? (done?.results ?? []) : genre ? getCatalog() : []
   const results = base.filter((m) => !genre || m.genres?.includes(genre)).slice(0, person ? ACTOR_LIMIT : LIMIT)
   const actors = !person && done && people?.query === q ? people.list : []
   // How many matches the genre chip is hiding, so the filter is never silent.
@@ -122,10 +122,12 @@ export default function SearchBar({ onOpen }) {
         ref={input}
         className="nav__search-input"
         type="search"
+        role="combobox"
         placeholder="Search movie titles..."
         aria-label="Search movies"
         aria-expanded={Boolean(showPanel)}
-        aria-controls={listId}
+        aria-controls={showPanel ? listId : undefined}
+        aria-activedescendant={showPanel && results[active] ? `${listId}-${active}` : undefined}
         aria-autocomplete="list"
         value={query}
         autoComplete="off"
@@ -148,6 +150,7 @@ export default function SearchBar({ onOpen }) {
             setQuery('')
             setGenre(null)
             setPerson(null)
+            setActive(-1)
             input.current?.focus()
           }}
         >
@@ -217,6 +220,7 @@ export default function SearchBar({ onOpen }) {
               results.map((movie, i) => (
                 <li
                   key={movie.id}
+                  id={`${listId}-${i}`}
                   role="option"
                   aria-selected={i === active}
                   className={`sbar__item${i === active ? ' is-active' : ''}`}
