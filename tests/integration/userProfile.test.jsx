@@ -56,13 +56,13 @@ describe("someone else's public profile", () => {
     await open('#/u/quiet')
 
     expect(await screen.findByText('No bio yet.')).toBeTruthy()
-    expect(document.querySelector('.uprofile__pronouns')).toBeNull()
+    expect(document.querySelector('.profile-hero__handle .chip')).toBeNull()
   })
 
   it('shows an initial in place of a missing profile picture', async () => {
     await open('#/u/bob')
     const img = await waitFor(() => {
-      const el = document.querySelector('img.uprofile__avatar')
+      const el = document.querySelector('img.profile-hero__avatar--img')
       expect(el).not.toBeNull()
       return el
     })
@@ -70,7 +70,7 @@ describe("someone else's public profile", () => {
 
     fireEvent.error(img)
 
-    await waitFor(() => expect(document.querySelector('.uprofile__avatar--initial').textContent).toBe('B'))
+    await waitFor(() => expect(document.querySelector('.profile-hero__avatar:not(img)')?.textContent).toBe('B'))
   })
 
   it('shows a loading message while it looks them up', async () => {

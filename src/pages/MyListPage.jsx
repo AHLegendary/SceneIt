@@ -166,7 +166,7 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
                 return (
                   <li className={classes.join(' ')} key={movie.id} onClick={() => onOpen(movie.id)}>
                     <span className="row__rank">{ranks[t]}</span>
-                    <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
+                    <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
                     <div className="row__info">
                       <button type="button" className="row__title row__link" onClick={(e) => { e.stopPropagation(); onOpen(movie.id) }}>
                         {movie.title}
@@ -234,7 +234,7 @@ function TierList({ tiers, onOpen, highlightId }) {
                 title={movie.title}
                 aria-label={movie.title}
               >
-                <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
+                <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
               </button>
             ))}
           </div>

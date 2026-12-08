@@ -35,7 +35,7 @@
 .profile-hero__who { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
 .profile-hero__handle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); }
 .profile-hero__vis { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-3); }
-.profile-hero__bio { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 60ch; }
+.profile-hero__bio { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 60ch; white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-hero__bio--empty { color: var(--ink-3); font-style: italic; }
 .profile-hero .btn { align-self: flex-end; }
 
@@ -57,7 +57,8 @@
   color: var(--ink);
   min-width: 0;
 }
-button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var(--glow); }
+button.pstat:hover, a.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var(--glow); }
+a.pstat { text-decoration: none; }
 .pstat__value { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; }
 .pstat__label { font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -213,6 +214,10 @@ button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var
 /* avatar upload */
 .profile-hero__avatar-wrap { position: relative; flex-shrink: 0; }
 .profile-hero__avatar--img { object-fit: cover; display: block; }
+.profile-hero .profile-hero__avatar:hover,
+.profile-hero .profile-hero__avatar-wrap:focus-within .profile-hero__avatar {
+  box-shadow: var(--glow-strong);
+}
 .profile-hero__avatar-btn {
   position: absolute;
   right: -2px;
@@ -306,7 +311,7 @@ button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var
 .topten { width: min(920px, 100%); }
 
 /* ---------------------------------------------------------- recently ranked */
-.recent { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+.recent { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .recent__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .recent__search {
   display: flex;
@@ -330,19 +335,13 @@ button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var
   font-size: 15px;
 }
 .recent__search input:focus-visible { outline: none; box-shadow: none; }
-/* One row that scrolls sideways (ArrowScroller supplies the arrows). */
 .rlist {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  align-items: start;
   gap: 12px;
-  padding: 2px 2px 14px;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
 }
-.rlist::-webkit-scrollbar { display: none; }
-.rlist__item { flex: 0 0 min(360px, 86%); min-width: 0; scroll-snap-align: start; }
+.rlist__item { min-width: 0; }
 
 /* One ranked movie: poster, title, genres, score, and the review (components/ReviewCard.jsx) */
 .rcard {
@@ -518,6 +517,12 @@ button.pstat:hover { border-color: rgb(var(--accent-rgb) / 0.6); box-shadow: var
 .wlist__item { position: relative; }
 .wlist__open { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; color: var(--ink); }
 .wlist__open .poster { width: 100%; }
+.wlist__item .wlist__open:is(:hover, :focus-visible) .poster {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  box-shadow: var(--glow);
+}
+.wlist__open:hover .wlist__title { color: var(--accent-2); }
 .wlist__title { font-size: 13px; font-weight: 600; line-height: 1.25; }
 .wlist__remove {
   position: absolute;

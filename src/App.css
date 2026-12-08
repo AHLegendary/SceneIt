@@ -1563,9 +1563,10 @@
 .discuss { max-width: 760px; margin-left: auto; margin-right: auto; }
 .discuss__back { align-self: flex-start; }
 .discuss__backicon { transform: rotate(180deg); }
-.discuss__head { display: flex; flex-direction: column; gap: 8px; }
-.discuss__by { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--ink-2); }
-.discuss__report { display: flex; justify-content: flex-end; margin-top: -8px; }
+.discuss__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 18px; }
+.discuss__comment { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-size: 18px; font-weight: 600; }
+.discuss__comment:hover { color: var(--accent-2); }
+.discuss__report { margin-inline-start: auto; }
 .comments { display: flex; flex-direction: column; gap: 14px; }
 .comments__list, .comments__replies { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
 .comments__replies { margin: 14px 0 0 16px; padding-left: 16px; border-left: 2px solid var(--line); }
@@ -2413,3 +2414,24 @@ a.comment__name:hover { color: var(--accent); }
 }
 /* A soft ring on suggestion avatars, like the storyboard (friend tagging) */
 .mention-pop__item .avatar { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35); }
+
+.listing-poster { display: inline-grid; position: relative; min-width: 0; }
+.rec .listing-poster { display: grid; width: 100%; }
+.cm-row__thumb, .cm-pod__poster, .cm-card__poster, .mb-poster__frame { position: relative; }
+.ch-trailer-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.ch-trailer-preview[data-playing] { opacity: 1; }
+.ch-trailer-preview iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  border: 0;
+  transform-origin: top left;
+  pointer-events: none;
+}

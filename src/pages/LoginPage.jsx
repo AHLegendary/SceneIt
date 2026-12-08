@@ -1,16 +1,12 @@
 import { useState } from 'react'
-import Poster from '../components/Poster.jsx'
-import { getMovie, posterUrl } from '../lib/localStore.js'
+import Icon from '../components/Icon.jsx'
+import Logo from '../components/Logo.jsx'
 import { supabase } from '../lib/supabase.js'
 import { isEmail, validateLogin, validateSignUp } from '../lib/validation.js'
 import './LoginPage.css'
 
 const NETWORK_ERROR = "Couldn't reach SceneIt. Check your connection and try again."
 const SERVER_ERROR = 'Something went wrong on our end. Try again in a moment, or log in with your email.'
-// Two catalog movies for the hero's head-to-head.
-const HERO_A = getMovie('interstellar-2014') ?? { title: 'Interstellar' }
-const HERO_B = getMovie('inception-2010') ?? { title: 'Inception' }
-
 const DEV_API_MISSING =
   'Username login needs the API server. Log in with your email, or run the app with "npx vercel dev".'
 
@@ -34,6 +30,7 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
     setFormError('')
     setNotice('')
     setPassword('')
+    setShowPassword(false)
   }
 
   async function logIn() {
@@ -137,30 +134,18 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
   }
 
   return (
-    <section className="page">
+    <section className="page login-page">
       <div className="login">
-        <section className="login-hero" aria-hidden="true">
-          <div className="versus">
-            <div className="versus-side versus-a">
-              <Poster title={HERO_A.title} src={posterUrl(HERO_A, 'w342')} size="md" />
-            </div>
-            <span className="versus-vs">vs</span>
-            <div className="versus-side versus-b">
-              <Poster title={HERO_B.title} src={posterUrl(HERO_B, 'w342')} size="md" />
-            </div>
-          </div>
-          <p className="login-hero-line">Which did you like more?</p>
-          <p className="login-hero-sub">Every comparison builds your ranked list. No stars, just picks.</p>
-        </section>
-
+        <div className="login-brand"><Logo size={44} /></div>
         <section className="login-panel">
-          <h1 className="login-title">
-            {isSignUp ? 'Create your SceneIt account' : 'Log in to SceneIt'}
+          <Icon name="clapper" className="login-panel__mark" size={76} />
+          <h1 className="login-title" aria-label={isSignUp ? undefined : 'Log in to SceneIt'}>
+            {isSignUp ? 'Create your SceneIt account' : 'Welcome back to SceneIt'}
           </h1>
           <p className="login-subtitle">
             {isSignUp
               ? 'Save your rankings and get recommendations on any device.'
-              : 'Pick up your rankings where you left off.'}
+              : 'Log in to sync your rankings, watchlist, and friends.'}
           </p>
 
           <form className="login-form" onSubmit={handleSubmit} noValidate>
@@ -200,11 +185,13 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
             )}
 
             {isSignUp ? (
-              <div className="field">
+              <div className="field login-field">
                 <label htmlFor="auth-email">Email</label>
+                <Icon name="mail" className="login-field__icon" />
                 <input
                   id="auth-email"
                   type="email"
+                  placeholder="Email address"
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -219,10 +206,12 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
                 )}
               </div>
             ) : (
-              <div className="field">
+              <div className="field login-field">
                 <label htmlFor="auth-identifier">Email or username</label>
+                <Icon name="mail" className="login-field__icon" />
                 <input
                   id="auth-identifier"
+                  placeholder="Email or username"
                   type="text"
                   autoComplete="username"
                   autoCapitalize="none"
@@ -241,11 +230,13 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
               </div>
             )}
 
-            <div className="field">
+            <div className="field login-field">
               <label htmlFor="auth-password">Password</label>
               <div className="password-wrap">
+                <Icon name="lock" className="login-field__icon" />
                 <input
                   id="auth-password"
+                  placeholder="Password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   value={password}
@@ -260,7 +251,8 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
                   onClick={() => setShowPassword((v) => !v)}
                   aria-pressed={showPassword}
                 >
-                  {showPassword ? 'Hide' : 'Show'}
+                  <Icon name={showPassword ? 'eye' : 'eyeOff'} className="password-toggle__icon" />
+                  <span className="password-toggle__label">{showPassword ? 'Hide' : 'Show'}</span>
                 </button>
               </div>
               {fieldErrors.password && (
@@ -274,18 +266,24 @@ export default function LoginPage({ initialMode = 'login', onSuccess }) {
               {submitting
                 ? isSignUp ? 'Creating account…' : 'Logging in…'
                 : isSignUp ? 'Create account' : 'Log in'}
+              {!isSignUp && <Icon name="arrow" size={20} className="login-submit__icon" />}
             </button>
           </form>
 
           <p className="login-switch">
-            {isSignUp ? 'Already have an account? ' : 'New to SceneIt? '}
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
-            >
-              {isSignUp ? 'Log in' : 'Create an account'}
-            </button>
+            <Icon name="people" className="login-switch__icon" size={26} />
+            <span>
+              <span className="login-switch__prompt">{isSignUp ? 'Already have an account? ' : 'New to SceneIt? '}</span>
+              <button
+                type="button"
+                className="link-button"
+                onClick={() => switchMode(isSignUp ? 'login' : 'signup')}
+                disabled={submitting}
+              >
+                {isSignUp ? 'Log in' : 'Create an account'}
+              </button>
+            </span>
+            <Icon name="chevron" className="login-switch__chevron" size={18} />
           </p>
         </section>
       </div>

@@ -29,7 +29,7 @@ import { moderateText } from '../lib/moderation.js'
 //                row at the bottom only shows when this is given: "See 3
 //                comments", or "Comment" when there are none (on your own
 //                cards it's hidden until someone has commented)
-export default function ReviewCard({ movie, score, review, author, isOwner = false, onOpenMovie, onSaveReview, onDeleteReview, commentsHref }) {
+export default function ReviewCard({ movie, score, review, author, isOwner = false, onOpenMovie, onSaveReview, onDeleteReview, commentsHref, actions }) {
   const genres = movie.genres ?? []
   const count = review?.commentCount ?? 0
   const showComments = Boolean(review && commentsHref && (!isOwner || count > 0))
@@ -44,7 +44,7 @@ export default function ReviewCard({ movie, score, review, author, isOwner = fal
       )}
       <div className="rcard__inner">
         <button type="button" className="rcard__poster" onClick={() => onOpenMovie?.(movie.id)} aria-label={`Open ${movie.title}`}>
-          <Poster title={movie.title} src={posterUrl(movie, 'w185')} size="md" />
+          <Poster previewId={onOpenMovie ? movie.tmdb_id : null} title={movie.title} src={posterUrl(movie, 'w185')} size="md" />
         </button>
         <div className="rcard__main">
           <header className="rcard__head">
@@ -67,6 +67,8 @@ export default function ReviewCard({ movie, score, review, author, isOwner = fal
               onDelete={onDeleteReview}
             />
           )}
+
+          {actions}
 
           {showComments && (
             <a className="rcard__comments" href={commentsHref}>

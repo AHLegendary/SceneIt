@@ -53,6 +53,8 @@ export default function NotificationBell({ current }) {
   const [untagged, setUntagged] = useState(() => new Set()) // tags removed from this panel (Undo is offered)
   const [untagging, setUntagging] = useState(null) // id being removed/restored
   const wrap = useRef(null)
+  const bellButton = useRef(null)
+  const closeButton = useRef(null)
   const panelId = useId()
   const titleId = useId()
 
@@ -71,7 +73,13 @@ export default function NotificationBell({ current }) {
 
   useEffect(() => {
     if (!open) return undefined
-    const onKey = (e) => e.key === 'Escape' && close()
+    const mobile = window.matchMedia('(max-width: 760px)').matches
+    if (mobile) closeButton.current?.focus({ preventScroll: true })
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      close()
+      if (mobile) bellButton.current?.focus({ preventScroll: true })
+    }
     const onDown = (e) => wrap.current && !wrap.current.contains(e.target) && close()
     window.addEventListener('keydown', onKey)
     document.addEventListener('pointerdown', onDown)
@@ -136,6 +144,7 @@ export default function NotificationBell({ current }) {
     <div className="notif" ref={wrap}>
       <button
         type="button"
+        ref={bellButton}
         className={`nav__link nav__link--bell${open ? ' is-open' : ''}`}
         aria-label={unseen > 0 ? `Notifications, ${unseen} unseen` : 'Notifications'}
         aria-haspopup="true"
@@ -144,6 +153,7 @@ export default function NotificationBell({ current }) {
         onClick={toggle}
       >
         <Icon name="bell" size={20} />
+        <span className="nav__mobile-label" aria-hidden="true">Alerts</span>
         {unseen > 0 && (
           <span className="badge" aria-hidden="true">
             {unseen > 9 ? '9+' : unseen}
@@ -155,6 +165,12 @@ export default function NotificationBell({ current }) {
         {open && (
           <>
             <div className="notif__head">
+              <button ref={closeButton} type="button" className="notif__close" aria-label="Close notifications" onClick={() => {
+                close()
+                bellButton.current?.focus({ preventScroll: true })
+              }}>
+                <Icon name="close" size={20} />
+              </button>
               <h2 id={titleId} className="notif__title">Notifications</h2>
               {unread > 0 && (
                 <button type="button" className="notif__markall" onClick={markAllRead}>

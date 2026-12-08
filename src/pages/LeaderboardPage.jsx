@@ -1,14 +1,13 @@
+import ListingTrailer from '../components/ListingTrailer.jsx'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { SearchField } from '../components/CommunitySearch.jsx'
 import Icon from '../components/Icon.jsx'
 import Segmented from '../components/Segmented.jsx'
 import BookmarkButton from '../features/upcoming/BookmarkButton.jsx'
-import { CalendarIcon } from '../features/upcoming/BookmarkIcon.jsx'
 import '../features/upcoming/upcoming.css'
 import { fetchLeaderboard } from '../lib/leaderboard.js'
 import { imageUrl, posterUrl } from '../lib/localStore.js'
-import { formatReleaseDate } from '../lib/releaseDates.js'
-import { fetchPopularUpcoming, POPULAR_UPCOMING_MAX } from '../lib/upcoming.js'
+import { fetchPopularUpcoming } from '../lib/upcoming.js'
 import { useMyTiers } from '../lib/useMyList.js'
 import { useMyWatchlist } from '../lib/useWatchlist.js'
 import { getWatchlist } from '../lib/watchlist.js'
@@ -29,16 +28,13 @@ const CATEGORY_OPTIONS = [
 const BOARD_SIZE = 100
 // Rows shown below the podium before "Show more".
 const LIST_STEP = 10
-// Popular Upcoming starts with the top ten (3 on the podium + 7), then ten
-// more per "Show more", up to its 50.
-const UPCOMING_FIRST = 7
-const UPCOMING_STEP = 10
+const UPCOMING_FIRST = 10
 
 const SUBTITLE = {
   ranked: 'The highest-ranked movies on SceneIt, based on community rankings.',
   upcoming: 'The most anticipated upcoming movies on SceneIt, ranked by bookmarks.',
 }
-const UPCOMING_EMPTY = 'No upcoming movies have been bookmarked yet. Bookmark one from Upcoming Releases on Home to put it on the board.'
+const UPCOMING_EMPTY = 'No upcoming movies have been bookmarked yet. Bookmark a movie in Upcoming Releases to get the list started.'
 
 const EMPTY_TEXT = {
   all: "No one's ranked anything yet. Rank a few movies to get it started.",
@@ -66,8 +62,7 @@ function runtimeText(minutes) {
 //
 // Popular Upcoming is the third sort: movies not out yet, ranked by how many
 // people bookmarked them (get_popular_upcoming, top 50). Same podium and
-// list; no time or genre filter; each movie shows its bookmark total and
-// release date, and a bookmark of your own. It reloads once a bookmark you
+// list; no time or genre filter. Each movie shows its bookmark total. It reloads once a bookmark you
 // change has been saved, and shows your change straight away meanwhile.
 export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSignIn }) {
   const [period, setPeriod] = useState('all')
@@ -97,7 +92,7 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
     // Which movies were bookmarked when this board was asked for, to show a
     // change made since then before the board reloads.
     const savedThen = new Set(getWatchlist().movies.map((m) => m.id))
-    const request = upcoming ? fetchPopularUpcoming(POPULAR_UPCOMING_MAX) : fetchLeaderboard(period, category, BOARD_SIZE, genre || null)
+    const request = upcoming ? fetchPopularUpcoming() : fetchLeaderboard(period, category, BOARD_SIZE, genre || null)
     request.then(
       (rows) => current && setResult({ key, rows, error: null, savedThen }),
       (error) => current && setResult({ key, rows: [], error: error.message, savedThen }),
@@ -124,11 +119,12 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
   }, [period, category, upcoming, myTiers])
 
   const loaded = result?.key === key ? result : null
-  // A new board starts with the first rows again.
-  const firstStep = upcoming ? UPCOMING_FIRST : LIST_STEP
-  const step = upcoming ? UPCOMING_STEP : LIST_STEP
-  const shown = more.key === key ? more.n : firstStep
   const rows = useMemo(() => loaded?.rows ?? [], [loaded])
+  const podiumRows = upcoming
+    ? rows.length > 3 ? rows.slice(0, 3).filter((movie) => movie.bookmarks > 0) : []
+    : rows.slice(0, 3)
+  const firstStep = upcoming ? UPCOMING_FIRST - podiumRows.length : LIST_STEP
+  const shown = more.key === key ? more.n : firstStep
   const search = fold(typed.trim())
   const matches = useMemo(() => (search ? rows.filter((movie) => fold(movie.title).includes(search)) : null), [rows, search])
 
@@ -150,13 +146,6 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
   }
   const upcomingRow = upcoming
     ? {
-        metaOf: (movie) => (
-          <>
-            <CalendarIcon size={16} />
-            <span className="up-row__date"><span className="up-row__label">Releases </span>{formatReleaseDate(movie.release_date)}</span>
-            {movie.genres?.length > 0 && <span className="up-row__genres">· {movie.genres.slice(0, 2).join(' · ')}</span>}
-          </>
-        ),
         actionOf: (movie) => <BookmarkButton movie={movie} signedIn={signedIn} onSignIn={onBookmarkSignIn} className="up-bm--row" />,
       }
     : {}
@@ -194,18 +183,13 @@ export default function LeaderboardPage({ onOpen, signedIn = false, onBookmarkSi
       <RankList rows={matches} valueOf={valueOf} onOpen={onOpen} label={`Leaderboard movies matching ${typed.trim()}`} {...upcomingRow} />
     )
   } else {
-    const rest = rows.slice(3)
+    const rest = rows.slice(podiumRows.length)
     content = (
       <>
-        <Podium rows={rows.slice(0, 3)} valueOf={valueOf} onOpen={onOpen} dateOf={upcoming ? (movie) => formatReleaseDate(movie.release_date) : null} />
+        {podiumRows.length > 0 && <Podium rows={podiumRows} valueOf={valueOf} onOpen={onOpen} />}
         {rest.length > 0 && <RankList rows={rest.slice(0, shown)} valueOf={valueOf} onOpen={onOpen} label={upcoming ? 'More upcoming movies' : 'More ranked movies'} {...upcomingRow} />}
-        {upcoming && (
-          <p className="cm-muted cm-board__note up-board__count" role="status">
-            Showing 1–{Math.min(rows.length, 3 + shown)} of {rows.length}
-          </p>
-        )}
         {rest.length > shown && (
-          <button type="button" className="cm-more" onClick={() => setMore({ key, n: shown + step })}>
+          <button type="button" className="cm-more" onClick={() => setMore({ key, n: shown + LIST_STEP })}>
             Show more
           </button>
         )}
@@ -319,9 +303,7 @@ function GenreSelect({ value, options, onChange }) {
 // 3rd right, each poster standing on its own lit cylinder with a rank medal,
 // the title and the score on the cylinder's front. Fewer than three movies:
 // the empty places are simply left out.
-// Popular Upcoming passes dateOf: each movie's release date goes under its
-// title (storyboard panel 7) and the total moves down a line.
-function Podium({ rows, valueOf, onOpen, dateOf = null }) {
+function Podium({ rows, valueOf, onOpen }) {
   const order = [rows[1], rows[0], rows[2]].filter(Boolean)
   return (
     <div className="cm-podium">
@@ -330,9 +312,9 @@ function Podium({ rows, valueOf, onOpen, dateOf = null }) {
         {order.map((movie) => {
           const value = valueOf(movie)
           return (
-            <li key={movie.id} className={`cm-pod cm-pod--${movie.rank}${dateOf ? ' cm-pod--dated' : ''}`}>
+            <li key={movie.id} className={`cm-pod cm-pod--${movie.rank}`}>
               <span className="cm-pod__cyl" aria-hidden="true" />
-              <button type="button" className="cm-pod__btn" onClick={() => onOpen(movie.id)} aria-label={`#${movie.rank} ${movie.title}${dateOf ? `, releases ${dateOf(movie)}` : ''}, ${value.text}${value.unit ? ` ${value.unit}` : ''}. Open details`}>
+              <button type="button" className="cm-pod__btn" onClick={() => onOpen(movie.id)} aria-label={`#${movie.rank} ${movie.title}, ${value.text}${value.unit ? ` ${value.unit}` : ''}. Open details`}>
                 {movie.rank === 1 && (
                   <>
                     <img className="cm-pod__crown" src="/community/crown.svg" alt="" />
@@ -345,7 +327,6 @@ function Podium({ rows, valueOf, onOpen, dateOf = null }) {
                 </span>
                 <span className="cm-pod__medal">{movie.rank}</span>
                 <span className="cm-pod__title">{movie.title}</span>
-                {dateOf && <span className="cm-pod__date">{dateOf(movie)}</span>}
                 <span className="cm-score cm-pod__score">
                   {value.text}
                   {value.unit && <small> {value.unit}</small>}
@@ -364,14 +345,19 @@ function Podium({ rows, valueOf, onOpen, dateOf = null }) {
 function PosterFill({ movie, wide = false }) {
   const [failed, setFailed] = useState(false)
   const src = wide ? imageUrl(movie.backdrop_path, 'w300') ?? posterUrl(movie, 'w185') : posterUrl(movie, 'w342')
-  if (src && !failed) return <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-  return <span className="cm-blank">{movie.title}</span>
+  return (
+    <>
+      {src && !failed
+        ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+        : <span className="cm-blank">{movie.title}</span>}
+      <ListingTrailer tmdbId={movie.tmdb_id} />
+    </>
+  )
 }
 
 // Ranked rows: rank, picture, title, genres and runtime, the value.
-// Popular Upcoming passes metaOf (release date line) and actionOf (a bookmark
-// beside the row's button, never inside it).
-function RankList({ rows, valueOf, onOpen, label, metaOf, actionOf }) {
+// Popular Upcoming adds a bookmark beside the row button.
+function RankList({ rows, valueOf, onOpen, label, actionOf }) {
   return (
     <ol className="cm-list" aria-label={label}>
       {rows.map((movie) => {
@@ -384,11 +370,7 @@ function RankList({ rows, valueOf, onOpen, label, metaOf, actionOf }) {
               <span className="cm-row__thumb"><PosterFill movie={movie} wide /></span>
               <span className="cm-row__info">
                 <span className="cm-row__title">{movie.title}</span>
-                {metaOf ? (
-                  <span className="cm-row__meta up-row__meta">{metaOf(movie)}</span>
-                ) : (
-                  meta.length > 0 && <span className="cm-row__meta">{meta.join(' · ')}</span>
-                )}
+                {meta.length > 0 && <span className="cm-row__meta">{meta.join(' · ')}</span>}
               </span>
               <span className="cm-score cm-row__score">
                 {value.text}
