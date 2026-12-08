@@ -314,11 +314,12 @@ describe('loading more as you scroll', () => {
     backend.seedList(cara, [A])
     backend.addReview(cara, A, { body: 'brand new', createdAt: '2026-03-01T00:00:00.000Z' })
 
-    await scrollUntil(45) // every review exactly once: the shift repeats two rows, which are dropped
+    await scrollUntil(45) // the shifted row is dropped without moving the next offset backwards
 
     const seen = bodies()
     expect(new Set(seen).size).toBe(seen.length)
     expect([...seen].sort()).toEqual(ids(45).map((_, i) => `review ${i + 1}`).sort()) // nothing lost either
+    expect(feedCalls().map((a) => a.p_offset)).toEqual([0, 20, 40])
   })
 
   it('shows an error with a retry when a later page fails, and keeps what you have', async () => {
@@ -333,7 +334,8 @@ describe('loading more as you scroll', () => {
     expect(cards()).toHaveLength(20)
 
     await user.click(within(screen.getByText(FEED_ERROR).closest('[role="alert"]')).getByRole('button', { name: 'Try again' }))
-    await scrollUntil(40)
+    await waitFor(() => expect(cards()).toHaveLength(40))
+    expect(feedCalls().map((a) => a.p_offset)).toEqual([0, 20, 20])
   })
 })
 

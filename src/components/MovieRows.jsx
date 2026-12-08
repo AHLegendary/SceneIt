@@ -14,7 +14,7 @@ export default function MovieRows({ rows, scores = null, onOpen }) {
         return (
           <li className={classes.join(' ')} key={movie.id} onClick={() => onOpen?.(movie.id)}>
             <span className="row__rank">{rank}</span>
-            <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
+            <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
             <div className="row__info">
               <button
                 type="button"

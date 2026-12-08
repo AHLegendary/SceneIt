@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import ListingTrailer from './ListingTrailer.jsx'
 
 // Movie poster. Shows the real image when a URL is given and it loads;
 // otherwise a placeholder card with the title, tinted per movie so a list
@@ -12,10 +11,10 @@ function tintFor(title) {
   return TINTS[h % TINTS.length]
 }
 
-export default function Poster({ title, src, size = 'md', previewId }) {
+export default function Poster({ title, src, size = 'md' }) {
   const [failed, setFailed] = useState(false)
 
-  const artwork = src && !failed ? (
+  return src && !failed ? (
     <img
       className={`poster poster--${size}`}
       src={src}
@@ -28,12 +27,5 @@ export default function Poster({ title, src, size = 'md', previewId }) {
     <div className={`poster poster--${size} poster--blank`} style={{ '--tint': tintFor(title) }} aria-hidden="true">
       <span>{title}</span>
     </div>
-  )
-  if (!previewId) return artwork
-  return (
-    <span className="listing-poster">
-      {artwork}
-      <ListingTrailer tmdbId={previewId} />
-    </span>
   )
 }

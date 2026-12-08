@@ -49,7 +49,7 @@ export default function ReviewsFeed({ account, onOpen }) {
     const id = setTimeout(() => setQuery(typed.trim()), SEARCH_DELAY)
     return () => clearTimeout(id)
   }, [typed])
-  // The loaded pages: { key, items, hasMore }. `key` says which filters (and
+  // The loaded pages: { key, items, nextOffset, hasMore }. `key` says which filters (and
   // which viewer) they are for, so a change shows "Loading" instead of the
   // previous list.
   const [feed, setFeed] = useState(recalled?.feed ?? null)
@@ -78,11 +78,11 @@ export default function ReviewsFeed({ account, onOpen }) {
     if (accountLoading) return undefined
     let current = true
     const cached = feedRef.current?.key === key ? feedRef.current : null
-    const limit = cached ? Math.min(Math.max(cached.items.length, FEED_PAGE), FEED_MAX) : FEED_PAGE
+    const limit = cached ? Math.min(Math.max(cached.nextOffset, FEED_PAGE), FEED_MAX) : FEED_PAGE
     fetchReviewFeed({ scope: activeScope, sort, limit, offset: 0, query }).then(
       ({ items, count }) => {
         if (!current) return
-        setFeed({ key, items, hasMore: count >= limit })
+        setFeed({ key, items, nextOffset: count, hasMore: count >= limit })
         setFirstError(null)
       },
       (error) => current && setFirstError({ key, message: error.message }),
@@ -92,26 +92,40 @@ export default function ReviewsFeed({ account, onOpen }) {
     }
   }, [key, accountLoading, activeScope, sort, query])
 
+  const moreRequest = useRef(null)
   const loadMore = useCallback(() => {
     const showing = feedRef.current
-    if (!showing || showing.key !== key || !showing.hasMore) return
+    if (!showing || showing.key !== key || !showing.hasMore || moreRequest.current?.key === key) return
+    const request = { key }
+    moreRequest.current = request
     setMore({ key, status: 'loading', message: null })
-    fetchReviewFeed({ scope: activeScope, sort, limit: FEED_PAGE, offset: showing.items.length, query }).then(
+    fetchReviewFeed({ scope: activeScope, sort, limit: FEED_PAGE, offset: showing.nextOffset, query }).then(
       ({ items, count }) => {
+        if (moreRequest.current !== request) return
+        moreRequest.current = null
         // Ignore the answer if the filters changed while it was on its way.
         setFeed((previous) => {
           if (!previous || previous.key !== key) return previous
           const seen = new Set(previous.items.map((item) => item.review.id))
-          return { ...previous, items: [...previous.items, ...items.filter((item) => !seen.has(item.review.id))], hasMore: count >= FEED_PAGE }
+          return {
+            ...previous,
+            items: [...previous.items, ...items.filter((item) => !seen.has(item.review.id))],
+            nextOffset: showing.nextOffset + count,
+            hasMore: count >= FEED_PAGE,
+          }
         })
         setMore({ key, status: 'idle', message: null })
       },
-      (error) => setMore({ key, status: 'error', message: error.message }),
+      (error) => {
+        if (moreRequest.current !== request) return
+        moreRequest.current = null
+        setMore({ key, status: 'error', message: error.message })
+      },
     )
   }, [key, activeScope, sort, query])
 
   const moreStatus = more.key === key ? more.status : 'idle'
-  const sentinel = useNearBottom(loadMore, Boolean(loaded?.hasMore) && moreStatus === 'idle', loaded?.items.length ?? 0)
+  const sentinel = useNearBottom(loadMore, Boolean(loaded?.hasMore) && moreStatus === 'idle', loaded?.nextOffset ?? 0)
 
   // A like changes one card; keep the loaded list in step so Back restores it.
   const rememberLike = useCallback((reviewId, likes) => {
@@ -198,7 +212,7 @@ export default function ReviewsFeed({ account, onOpen }) {
       {moreStatus === 'error' && (
         <div className="notice notice--error" role="alert">
           <span>{more.message}</span>
-          <button type="button" className="row__btn" onClick={() => setMore({ key, status: 'idle', message: null })}>Try again</button>
+          <button type="button" className="row__btn" onClick={loadMore}>Try again</button>
         </div>
       )}
       {loaded?.hasMore && <div ref={sentinel} className="recent__more" aria-hidden="true" />}

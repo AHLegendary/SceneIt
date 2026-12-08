@@ -58,6 +58,7 @@ export default function useHoverTrailer(tmdbId) {
   function enter(event) {
     if (event.pointerType !== 'mouse' || !tmdbId) return
     if (!window.matchMedia?.('(any-hover: hover)').matches) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     pointerInside.current = true
     hoverStartedAt.current = performance.now()
     setHovered(true)

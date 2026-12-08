@@ -165,7 +165,7 @@
 .up-mylist__open:hover { background: var(--hover); }
 .up-mylist__open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .up-mylist__info { display: grid; gap: 4px; min-width: 0; }
-.up-mylist__title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.up-mylist__title { font-weight: 700; overflow-wrap: anywhere; }
 .up-mylist__date { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13.5px; }
 .up-mylist__date .up-cal { color: var(--accent); }
 .up-bm--list { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }

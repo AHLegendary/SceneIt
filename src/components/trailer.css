@@ -42,9 +42,8 @@
   font-weight: 700;
   letter-spacing: -0.01em;
   color: #fff;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .trailer__meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-3, #9aa7b8); }
 .trailer__close {
@@ -122,6 +121,5 @@
   background: #07111d;
   color: var(--ink-3, #9aa7b8);
   font-size: 13px;
-  white-space: nowrap;
   cursor: default;
 }
