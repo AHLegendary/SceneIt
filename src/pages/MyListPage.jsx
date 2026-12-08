@@ -125,7 +125,11 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
         {count > 0 && (
           <div className="listfilter">
             <Segmented label="Filter or view" options={options} value={activeView} onChange={setView} />
-            {category && <span className="listfilter__range">Scores {category.range}</span>}
+            <span className="listfilter__range" role="status">
+              {category && (
+                <>Showing {shownCount} of {count} · <span>Scores {category.range}</span></>
+              )}
+            </span>
             {activeView === 'tiers' && <span className="listfilter__range">{scores ? 'Rows cut by score' : 'Rows cut by position until scores unlock'}</span>}
           </div>
         )}
@@ -153,7 +157,7 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
             </button>
           </div>
         ) : (
-          <ol className="board">
+          <ol key={activeView} className="board listfilter__results">
             {tiers.map((tier, t) =>
               tier.map((movie, k) => {
                 if (!shows(movie)) return null
@@ -166,7 +170,7 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
                 return (
                   <li className={classes.join(' ')} key={movie.id} onClick={() => onOpen(movie.id)}>
                     <span className="row__rank">{ranks[t]}</span>
-                    <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
+                    <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
                     <div className="row__info">
                       <button type="button" className="row__title row__link" onClick={(e) => { e.stopPropagation(); onOpen(movie.id) }}>
                         {movie.title}
@@ -220,7 +224,7 @@ export default function MyListPage({ onAdd, onRerank, onOpen, highlightId }) {
 function TierList({ tiers, onOpen, highlightId }) {
   const rows = tierListOf(tiers)
   return (
-    <div className="tierlist" role="list" aria-label="Tier list">
+    <div className="tierlist listfilter__results" role="list" aria-label="Tier list">
       {rows.map((row) => (
         <div key={row.id} className="tierlist__row" role="listitem" style={{ '--tier': row.color }}>
           <span className="tierlist__label" aria-label={`Tier ${row.id}`}>{row.id}</span>
@@ -234,7 +238,7 @@ function TierList({ tiers, onOpen, highlightId }) {
                 title={movie.title}
                 aria-label={movie.title}
               >
-                <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
+                <Poster title={movie.title} src={posterUrl(movie, 'w154')} size="sm" />
               </button>
             ))}
           </div>

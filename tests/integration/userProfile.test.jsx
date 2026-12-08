@@ -73,6 +73,20 @@ describe("someone else's public profile", () => {
     await waitFor(() => expect(document.querySelector('.profile-hero__avatar:not(img)')?.textContent).toBe('B'))
   })
 
+  it('tries the next profile picture even if the previous person has none', async () => {
+    const cara = backend.addUser({ username: 'cara' })
+    await open('#/u/bob')
+    const avatar = await waitFor(() => {
+      const img = document.querySelector('img.profile-hero__avatar--img')
+      expect(img).not.toBeNull()
+      return img
+    })
+    fireEvent.error(avatar)
+    await goTo('#/u/cara')
+
+    await waitFor(() => expect(document.querySelector('img.profile-hero__avatar--img')?.src).toContain(`/profile-media/${cara.id}/avatar`))
+  })
+
   it('shows a loading message while it looks them up', async () => {
     const gate = backend.hold('from:profiles:select')
     await launch({ backend, as: alice, hash: '#/u/bob' })

@@ -153,6 +153,38 @@ describe('the full watchlist pages', () => {
 })
 
 describe('ranking from your watchlist', () => {
+  it('shows the release date and waits to offer ranking for an upcoming movie', async () => {
+    const future = new Date()
+    future.setUTCFullYear(future.getUTCFullYear() + 1, 0, 15)
+    const releaseDate = future.toISOString().slice(0, 10)
+    const id = 9876541
+    backend.addTmdbMovie({ id, title: 'Upcoming movie', year: future.getUTCFullYear(), release_date: releaseDate, saved: true })
+    backend.watchlist.push({ user_id: alice.id, movie_id: id, added_at: backend.now() })
+    await open('#/watchlist')
+
+    await screen.findByRole('button', { name: 'Open Upcoming movie' })
+    expect(screen.getByText(`Releases Jan 15, ${future.getUTCFullYear()}`)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Rank Upcoming movie' })).toBeNull()
+  })
+
+  it('locks removal while saving and lets you retry if it fails', async () => {
+    backend.watchlist.push({ user_id: alice.id, movie_id: DUNE.tmdb_id, added_at: backend.now() })
+    backend.failQuery('watchlist', 'delete', 'boom', { times: 1 })
+    const { user } = await open('#/watchlist')
+    const remove = await screen.findByRole('button', { name: `Remove ${DUNE.title} from watchlist` })
+
+    await user.click(remove)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(remove.disabled).toBe(false)
+
+    const gate = backend.hold('from:watchlist:delete')
+    await user.click(remove)
+    expect(remove.disabled).toBe(true)
+    gate.release()
+    await screen.findByText(/Nothing saved yet/)
+    expect(backend.watchlist).toHaveLength(0)
+  })
+
   it('starts ranking a movie you have watched', async () => {
     backend.watchlist.push({ user_id: alice.id, movie_id: DUNE.tmdb_id, added_at: backend.now() })
     const { user } = await open('#/watchlist')

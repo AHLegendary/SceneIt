@@ -32,7 +32,8 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
   const profile = view.kind === 'profile' ? view.profile : null
   // Profile pictures live in storage keyed by user id; fall back to the
   // initial when there isn't one (the image fails to load).
-  const [avatarMissing, setAvatarMissing] = useState(false)
+  const [missingAvatarId, setMissingAvatarId] = useState(null)
+  const avatar = profileImageUrl(profile?.id, 'avatar')
 
   // Same fixed header art as your own profile (no custom banners).
   const heading = (
@@ -44,8 +45,8 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
       )}
       <header className="profile-hero sceneit-profile-header">
         <div className="profile-hero__body">
-          {profile?.id && !avatarMissing ? (
-            <img className="profile-hero__avatar profile-hero__avatar--img" src={profileImageUrl(profile.id, 'avatar')} alt="" onError={() => setAvatarMissing(true)} />
+          {avatar && missingAvatarId !== profile.id ? (
+            <img className="profile-hero__avatar profile-hero__avatar--img" src={avatar} alt="" onError={() => setMissingAvatarId(profile.id)} />
           ) : (
             <span className="profile-hero__avatar" aria-hidden="true">{(known?.username ?? username).charAt(0).toUpperCase()}</span>
           )}
@@ -68,7 +69,7 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
             )}
           </div>
           {profile && (signedIn ? (
-            <FriendAction user={profile} relation={relation} ready={friendsReady} />
+            <FriendAction key={profile.id} user={profile} relation={relation} ready={friendsReady} />
           ) : (
             <button type="button" className="btn btn--sm btn--light" onClick={() => (window.location.hash = '/login')}>
               Log in to add friends
@@ -143,7 +144,7 @@ export default function UserProfilePage({ username, account, onOpen, watchedWith
           <div className="uprofile">
             <span className="uprofile__tag">Private profile</span>
             <p>This profile is private. Add them as a friend to see their profile.</p>
-            <FriendAction user={view.user} relation={relation} ready={friendsReady} />
+            <FriendAction key={view.user.id} user={view.user} relation={relation} ready={friendsReady} />
           </div>
         </section>
       </CineStage>

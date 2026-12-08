@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import ArrowScroller from './ArrowScroller.jsx'
 import Icon from './Icon.jsx'
 import Poster from './Poster.jsx'
 import { posterUrl } from '../lib/localStore.js'
+import { formatReleaseDate, isUpcoming } from '../lib/releaseDates.js'
 
 // How many posters a profile shows before "View all".
 export const WATCHLIST_PREVIEW = 6
@@ -26,16 +27,22 @@ function Item({ row, children, ...props }) {
 //   onRank     (movie) => void; adds a Rank it button (for movies you have now watched)
 //   headingIcon  optional node shown before the heading (defaults to the bookmark icon)
 export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, onRemove, onRank, limit = Infinity, fullHref, heading = true, row = false, headingIcon }) {
+  const listId = useId()
   const [error, setError] = useState(null)
+  const [removing, setRemoving] = useState(null)
   const unranked = movies.filter((movie) => !rankedIds.has(movie.id))
   const visible = unranked.slice(0, limit)
 
   async function remove(movie) {
+    if (removing) return
+    setRemoving(movie.id)
     setError(null)
     try {
       await onRemove(movie)
     } catch (e) {
       setError(e.message)
+    } finally {
+      setRemoving(null)
     }
   }
 
@@ -59,25 +66,30 @@ export default function Watchlist({ status, movies, rankedIds, onRetry, onOpen, 
     const Wrap = row ? ArrowScroller : 'ul'
     body = (
       <Wrap {...(row ? { label: 'watchlist', className: 'wlist wlist--row' } : { className: 'wlist' })}>
-        {visible.map((movie) => (
-          <Item key={movie.id} className="wlist__item" row={row}>
-            <button type="button" className="wlist__open" onClick={() => onOpen(movie.id)} aria-label={`Open ${movie.title}`}>
-              <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
-              <span className="wlist__title">{movie.title}</span>
-            </button>
-            {onRank && (
-              <button type="button" className="wlist__rank" onClick={() => onRank(movie)} aria-label={`Rank ${movie.title}`}>
-                <Icon name="swords" size={14} />
-                Rank it
+        {visible.map((movie) => {
+          const release = isUpcoming(movie) ? formatReleaseDate(movie.release_date) : null
+          const releaseId = `${listId}-${movie.tmdb_id}-release`
+          return (
+            <Item key={movie.id} className="wlist__item" row={row}>
+              <button type="button" className="wlist__open" onClick={() => onOpen(movie.id)} aria-label={`Open ${movie.title}`} aria-describedby={release ? releaseId : undefined}>
+                <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
+                <span className="wlist__title">{movie.title}</span>
+                {release && <span id={releaseId} className="wlist__release">Releases {release}</span>}
               </button>
-            )}
-            {onRemove && (
-              <button type="button" className="wlist__remove" onClick={() => remove(movie)} aria-label={`Remove ${movie.title} from watchlist`}>
-                <Icon name="close" size={14} strokeWidth={2.4} />
-              </button>
-            )}
-          </Item>
-        ))}
+              {onRank && !release && (
+                <button type="button" className="wlist__rank" onClick={() => onRank(movie)} aria-label={`Rank ${movie.title}`}>
+                  <Icon name="swords" size={14} />
+                  Rank it
+                </button>
+              )}
+              {onRemove && (
+                <button type="button" className="wlist__remove" disabled={removing !== null} aria-busy={removing === movie.id || undefined} onClick={() => remove(movie)} aria-label={`Remove ${movie.title} from watchlist`}>
+                  <Icon name="close" size={14} strokeWidth={2.4} />
+                </button>
+              )}
+            </Item>
+          )
+        })}
       </Wrap>
     )
   }

@@ -173,32 +173,6 @@
   }
   .app .credit a { color: var(--accent-2); }
   .app .credit a::after { content: none; }
-  .app .cine-mylist .listfilter .seg {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-    min-width: 0;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-  }
-  .app .cine-mylist .listfilter .seg__opt {
-    min-height: 44px;
-    padding: 6px 8px;
-    border-radius: 10px;
-    background: var(--surface);
-    white-space: normal;
-    line-height: 1.25;
-  }
-  .app .cine-mylist .listfilter .seg__opt.is-active {
-    border-color: var(--accent);
-    background: rgb(var(--accent-rgb) / 0.14);
-    color: var(--accent-2);
-    box-shadow: none;
-  }
-  .app .cine-mylist .listfilter .seg__opt:last-child { grid-column: 1 / -1; }
   .app .notice { flex-wrap: wrap; }
   .app .notice > span { min-width: 0; overflow-wrap: anywhere; }
   .app .notice > button { min-height: 40px; }
