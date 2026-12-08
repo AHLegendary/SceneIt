@@ -97,6 +97,20 @@ describe('on a Home card', () => {
     expect(host.querySelector('iframe')).toBeNull()
   })
 
+  it('keeps the artwork still when the viewer prefers reduced motion', async () => {
+    vi.mocked(window.matchMedia).mockImplementation((query) => ({
+      matches: query === '(any-hover: hover)' || query === '(prefers-reduced-motion: reduce)',
+      addEventListener() {},
+      removeEventListener() {},
+    }))
+    const { user } = await open()
+    const card = trendingCard('Trend One (2025)')
+    const host = previewHost('Trend One (2025)')
+    await user.hover(card)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 450)) })
+    expect(host.querySelector('iframe')).toBeNull()
+  })
+
   it('stops the preview and opens movie details when the card is clicked', async () => {
     const { user } = await open()
     const card = trendingCard('Trend One (2025)')

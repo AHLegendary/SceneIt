@@ -202,7 +202,7 @@
 .notif__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .notif__row strong { color: var(--ink); font-weight: 700; }
 .notif__time { color: var(--ink-3); white-space: nowrap; }
-.notif__preview { color: var(--ink-3); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif__preview { color: var(--ink-3); font-size: 13px; overflow-wrap: anywhere; }
 /* Friend tagging: "Remove tag" on mention / watched-with rows, and its Undo */
 .notif__item--tag { position: relative; }
 .notif__item--tag .notif__row { padding-bottom: 30px; }
@@ -668,10 +668,7 @@
   line-height: 1.15;
   letter-spacing: -0.01em;
   text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  overflow-wrap: anywhere;
 }
 .card__caption { font-size: 12px; color: var(--ink-2); text-shadow: 0 1px 4px rgb(0 0 0 / 0.8); }
 .card__rank {
@@ -834,9 +831,7 @@
   font-weight: 700;
   color: var(--ink);
   text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .row__link:hover { color: var(--accent); }
 .row__meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); }
@@ -1378,7 +1373,7 @@
 .placed__list li { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; }
 .placed__list li.is-new { background: rgb(var(--accent-rgb) / 0.12); box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5); }
 .placed__num { width: 26px; font-weight: 800; color: var(--ink-3); text-align: center; }
-.placed__name { flex: 1; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placed__name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
 .placed__val { font-weight: 800; color: var(--accent); }
 .placed__actions { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; justify-content: center; }
 
@@ -1455,8 +1450,8 @@
 }
 .mention-pop__item.is-active { background: rgb(var(--accent-rgb) / 0.14); border-color: rgb(var(--accent-rgb) / 0.4); }
 .mention-pop__who { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.mention-pop__name { font-size: 15px; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mention-pop__meta { font-size: 12.5px; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-pop__name { font-size: 15px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.mention-pop__meta { font-size: 12.5px; color: var(--ink-3); overflow-wrap: anywhere; }
 .mention-pop__note { margin: 0; padding: 10px 12px; font-size: 14px; color: var(--ink-2); }
 .mention-pop__note strong { color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 
@@ -1614,7 +1609,7 @@ a.comment__name:hover { color: var(--accent); }
   font-weight: 700;
   color: var(--ink);
 }
-.rcard__author span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard__author span { overflow-wrap: anywhere; }
 .rcard__author:hover { color: var(--accent); }
 
 .sr-only {
@@ -2016,7 +2011,7 @@ a.comment__name:hover { color: var(--accent); }
 .gstat__value small { font-size: 12px; font-weight: 500; color: var(--ink-3); letter-spacing: 0; }
 .gstat__value--muted { color: var(--ink-3); font-size: 14px; }
 .gstat--outside .gstat__value { color: var(--ink); }
-.gstat__note { grid-row: 3; font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gstat__note { grid-row: 3; font-size: 12px; font-weight: 500; color: var(--ink-3); overflow-wrap: anywhere; }
 .gstat .gstat__value--failed { color: #f5b97a; }
 .gstat__skeleton {
   display: block;
@@ -2133,7 +2128,7 @@ a.comment__name:hover { color: var(--accent); }
 .sbar__item.is-active { background: var(--paper); }
 .sbar__item .poster--sm { width: 36px; height: 54px; border-radius: 6px; }
 .sbar__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.sbar__title { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sbar__title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .sbar__meta { font-size: 12px; color: var(--ink-3); }
 .sbar__go { color: var(--ink-3); }
 .sbar__item.is-active .sbar__go { color: var(--accent); }
@@ -2415,9 +2410,6 @@ a.comment__name:hover { color: var(--accent); }
 /* A soft ring on suggestion avatars, like the storyboard (friend tagging) */
 .mention-pop__item .avatar { box-shadow: 0 0 0 2px rgb(var(--accent-rgb) / 0.35); }
 
-.listing-poster { display: inline-grid; position: relative; min-width: 0; }
-.rec .listing-poster { display: grid; width: 100%; }
-.cm-row__thumb, .cm-pod__poster, .cm-card__poster, .mb-poster__frame { position: relative; }
 .ch-trailer-preview {
   position: absolute;
   inset: 0;
@@ -2435,3 +2427,6 @@ a.comment__name:hover { color: var(--accent); }
   transform-origin: top left;
   pointer-events: none;
 }
+
+/* Keep navigated-to content clear of the fixed top bar. */
+html { scroll-padding-top: calc(var(--nav-h) + 12px); }

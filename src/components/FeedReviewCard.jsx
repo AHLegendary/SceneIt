@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import Avatar from './Avatar.jsx'
 import Icon from './Icon.jsx'
 import LikeButton from './LikeButton.jsx'
-import ListingTrailer from './ListingTrailer.jsx'
 import MentionText from './MentionText.jsx'
 import { posterUrl } from '../lib/localStore.js'
 import { timeAgo } from '../lib/timeAgo.js'
@@ -32,7 +31,6 @@ export default function FeedReviewCard({ movie, score, review, likes, author, on
     <article className="cm-card" aria-label={`${author.username}'s review of ${movie.title}`}>
       <button type="button" className="cm-card__poster" onClick={() => onOpenMovie?.(movie.id)} aria-label={`Open ${movie.title}`}>
         <PosterImage title={movie.title} src={src} />
-        <ListingTrailer tmdbId={movie.tmdb_id} />
       </button>
 
       <div className="cm-card__main">

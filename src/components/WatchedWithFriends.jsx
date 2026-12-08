@@ -64,7 +64,7 @@ export default function WatchedWithFriends({ status, items, viewerId = null, onR
             aria-current={flashing === movie.tmdb_id ? 'true' : undefined}
           >
             <button type="button" className="wlist__open" onClick={() => onOpen(movie.id)} aria-label={`Open ${movie.title}`}>
-              <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
+              <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
               <span className="wlist__title">{movie.title}</span>
             </button>
             <p className="wwith__who">

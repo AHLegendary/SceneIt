@@ -14,7 +14,7 @@ export default function TopTen({ ranked, scores, onOpen }) {
       {ranked.slice(0, TOP_TEN).map((movie, i) => (
         <div key={movie.id} className="profile-favs__item">
           <button type="button" className="rec" onClick={() => onOpen?.(movie.id)}>
-            <Poster previewId={movie.tmdb_id} title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
+            <Poster title={movie.title} src={posterUrl(movie, 'w342')} size="md" />
             <span className="rec__title">#{i + 1} {movie.title}</span>
             <span className="rec__meta">{scores ? `${scores.get(movie.id).toFixed(1)} score` : movie.year}</span>
           </button>

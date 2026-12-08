@@ -1,4 +1,3 @@
-import ListingTrailer from '../../components/ListingTrailer.jsx'
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../../components/Icon.jsx'
 import { posterUrl } from '../../lib/localStore.js'
@@ -89,7 +88,6 @@ function PosterCard({ rec, label, onOpen }) {
         {src && !failed && (
           <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
         )}
-        <ListingTrailer tmdbId={movie.tmdb_id} />
       </span>
       <span className="mb-poster__title">{movie.title}</span>
       <span className="mb-poster__meta">{label}</span>
