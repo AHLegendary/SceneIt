@@ -3,6 +3,7 @@
 SceneIt is a social movie-ranking web application that helps users rank movies through head-to-head comparisons instead of traditional star or numerical ratings. Users can track movies they have watched, connect with friends, and discover movies based on their personal preferences and their friends' rankings.
 
 **Live site:** https://sceneitmovies.vercel.app — the quickest way to try SceneIt. Sign up with any email (email confirmation is off) and start ranking.
+
 **Living Document:** https://docs.google.com/document/d/1grlm4qMNXDbCHoU9WSzHAV6FHek3KCwaVWOcm6HsCRM/edit?usp=sharing
 
 This README has two parts:
